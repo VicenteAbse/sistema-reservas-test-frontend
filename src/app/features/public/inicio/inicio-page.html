@@ -1,0 +1,64 @@
+<section class="hero">
+  <div class="contenedor hero-contenido">
+    <p class="eyebrow">Reserva en línea · Pago seguro</p>
+    <h1>{{ negocio.eslogan }}</h1>
+    <p class="bajada">{{ negocio.descripcion }}</p>
+    <a mat-flat-button routerLink="/" fragment="servicios">
+      <mat-icon>event_available</mat-icon>
+      Reservar una hora
+    </a>
+  </div>
+</section>
+
+<section class="contenedor pasos" aria-label="Cómo funciona">
+  <div class="paso">
+    <mat-icon aria-hidden="true">touch_app</mat-icon>
+    <h3>1. Elige tu servicio</h3>
+    <p>Revisa duración y precio de cada tratamiento.</p>
+  </div>
+  <div class="paso">
+    <mat-icon aria-hidden="true">calendar_month</mat-icon>
+    <h3>2. Fecha y hora</h3>
+    <p>Solo verás los horarios realmente disponibles.</p>
+  </div>
+  <div class="paso">
+    <mat-icon aria-hidden="true">lock</mat-icon>
+    <h3>3. Paga por adelantado</h3>
+    <p>Con Webpay o Mercado Pago. Tienes {{ minutosParaPagar }} minutos para completar el pago.</p>
+  </div>
+</section>
+
+<section id="servicios" class="contenedor servicios">
+  <h2>Nuestros servicios</h2>
+
+  @if (cargando()) {
+    <app-cargando mensaje="Cargando servicios…" />
+  } @else if (error()) {
+    <app-estado-vacio icono="cloud_off" titulo="No pudimos cargar los servicios" detalle="Inténtalo nuevamente en unos segundos.">
+      <button mat-stroked-button type="button" (click)="cargar()">Reintentar</button>
+    </app-estado-vacio>
+  } @else if (servicios().length === 0) {
+    <app-estado-vacio icono="spa" titulo="Aún no hay servicios disponibles" />
+  } @else {
+    <div class="grilla">
+      @for (servicio of servicios(); track servicio.id) {
+        <mat-card appearance="outlined" class="servicio">
+          <mat-card-header>
+            <mat-card-title>{{ servicio.nombre }}</mat-card-title>
+            <mat-card-subtitle>
+              <mat-icon aria-hidden="true" inline>schedule</mat-icon>
+              {{ servicio.duracionMinutos | duracion }}
+            </mat-card-subtitle>
+          </mat-card-header>
+          <mat-card-content>
+            <p>{{ servicio.descripcion }}</p>
+          </mat-card-content>
+          <mat-card-actions>
+            <span class="precio">{{ servicio.precio | clp }}</span>
+            <a mat-flat-button [routerLink]="['/reservar', servicio.id]">Reservar</a>
+          </mat-card-actions>
+        </mat-card>
+      }
+    </div>
+  }
+</section>

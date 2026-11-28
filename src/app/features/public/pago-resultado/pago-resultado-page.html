@@ -1,0 +1,78 @@
+<div class="contenedor pagina">
+  @if (cargando()) {
+    <app-cargando mensaje="Consultando el estado de tu reserva…" />
+  } @else if (error()) {
+    <app-estado-vacio icono="error" titulo="No pudimos mostrar el resultado" [detalle]="error()!">
+      <button mat-stroked-button type="button" (click)="iniciarConsulta()">Reintentar</button>
+      <a mat-button routerLink="/">Volver al inicio</a>
+    </app-estado-vacio>
+  } @else {
+    @let e = estado();
+    @let p = presentacion();
+    @if (e && p) {
+      <article class="tarjeta" [class]="'tarjeta ' + p.tono" aria-live="polite">
+        @if (consultando() && vista() === 'pendiente') {
+          <mat-progress-bar mode="indeterminate" class="barra" aria-label="Consultando el estado del pago" />
+        }
+        <mat-icon class="icono" aria-hidden="true">{{ p.icono }}</mat-icon>
+        <h1>{{ p.titulo }}</h1>
+        <p class="detalle">{{ p.detalle }}</p>
+
+        @if (muestraContador()) {
+          <app-countdown [expiraEn]="e.expiraEn" (expirado)="alExpirar()" />
+        }
+
+        <dl>
+          <dt>Servicio</dt>
+          <dd>{{ e.servicioNombre }}</dd>
+          <dt>Fecha y hora</dt>
+          <dd class="capital">{{ e.inicio | fechaCl: 'diaMes' }}, {{ e.inicio | fechaCl: 'hora' }} h</dd>
+          <dt>Monto</dt>
+          <dd>{{ e.monto | clp }}</dd>
+          @if (e.ultimoPago) {
+            <dt>Medio de pago</dt>
+            <dd>{{ etiquetasMetodo[e.ultimoPago.metodo] }}</dd>
+          }
+          <dt>N° de reserva</dt>
+          <dd class="mono">{{ e.reservaId.slice(0, 8).toUpperCase() }}</dd>
+        </dl>
+
+        @if (pollingAgotado()) {
+          <div class="aviso">
+            <p>
+              Aún no recibimos la confirmación de la pasarela. Si el pago se aprueba, te llegará un correo; también puedes
+              volver a consultar.
+            </p>
+            <button mat-stroked-button type="button" (click)="iniciarConsulta()">
+              <mat-icon>refresh</mat-icon> Volver a consultar
+            </button>
+          </div>
+        }
+
+        @if (puedeReintentar()) {
+          <div class="reintento">
+            <p>Pagar con:</p>
+            <div class="botones">
+              <button mat-flat-button type="button" [disabled]="reintentando() !== null" (click)="reintentarPago('WEBPAY')">
+                @if (reintentando() === 'WEBPAY') { <mat-progress-spinner diameter="18" mode="indeterminate" /> }
+                <mat-icon>credit_card</mat-icon> Webpay
+              </button>
+              <button mat-flat-button type="button" [disabled]="reintentando() !== null" (click)="reintentarPago('MERCADO_PAGO')">
+                @if (reintentando() === 'MERCADO_PAGO') { <mat-progress-spinner diameter="18" mode="indeterminate" /> }
+                <mat-icon>account_balance_wallet</mat-icon> Mercado Pago
+              </button>
+            </div>
+          </div>
+        }
+
+        <div class="acciones">
+          @if (vista() === 'expirada' || vista() === 'cancelada') {
+            <a mat-flat-button routerLink="/" fragment="servicios">Hacer una nueva reserva</a>
+          } @else {
+            <a mat-button routerLink="/">Volver al inicio</a>
+          }
+        </div>
+      </article>
+    }
+  }
+</div>

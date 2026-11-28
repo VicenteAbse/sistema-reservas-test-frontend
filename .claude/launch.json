@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ng-serve",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-lc", "source ~/.nvm/nvm.sh >/dev/null && nvm use 24 >/dev/null && npx ng serve --port 4200"],
+      "port": 4200
+    }
+  ]
+}

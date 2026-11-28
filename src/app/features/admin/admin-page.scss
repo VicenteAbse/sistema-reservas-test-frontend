@@ -1,0 +1,27 @@
+// Estilos comunes de las páginas del panel (se incluyen con styleUrl en cada página).
+.encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  h1 { margin: 0; font: var(--mat-sys-headline-small); font-family: var(--mat-sys-display-medium-font); }
+}
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 8px;
+  mat-form-field { width: 220px; }
+  .rango { width: 280px; }
+}
+.secundario { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
+.carga-tabla { position: relative; }
+.carga-tabla mat-progress-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 1; }
+td.mat-mdc-cell, th.mat-mdc-header-cell { padding: 0 12px; white-space: nowrap; }
+.numero { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .filtros mat-form-field, .filtros .rango { width: 100%; }
+}
