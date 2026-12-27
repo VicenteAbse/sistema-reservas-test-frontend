@@ -73,6 +73,9 @@ Todas las respuestas de error usan `application/problem+json` (nativo en Spring 
 }
 ```
 
+`campo` usa la ruta del JSON de la petición (`cliente.email`, `precio`, `horaInicio`): el frontend muestra cada
+`mensaje` junto a su campo, así que también debe estar en español.
+
 `detail` debe estar en **español y apto para el usuario final**: el frontend lo muestra tal cual en los 4xx.
 En los 5xx el frontend **ignora** `detail` y muestra un mensaje genérico (no exponer stack traces).
 
@@ -134,6 +137,10 @@ stateDiagram-v2
   **sigue** en `PENDIENTE_PAGO` (puede reintentar).
 - Si llega un pago aprobado para una reserva ya `EXPIRADA`: marcar el pago `ANULADO` y **reversar/reembolsar**
   en la pasarela (Webpay `refund`, Mercado Pago `refunds`). La reserva sigue `EXPIRADA`.
+
+- Si llega un pago aprobado para un pago ya `ANULADO` por un reintento (el cliente volvió atrás, inició otro y el
+  primero se aprobó igual): si la reserva sigue pagable, se acepta (`APROBADO`, reserva `CONFIRMADA`) y se anula el
+  otro pago pendiente; si ya estaba `CONFIRMADA` por otro pago, se **reembolsa** para no cobrar dos veces.
 
 Estados del pago: `PENDIENTE` (creado, esperando la pasarela) → `APROBADO` | `RECHAZADO` | `ANULADO`.
 Al iniciar un pago nuevo, cualquier pago `PENDIENTE` anterior de la misma reserva pasa a `ANULADO`.
@@ -300,7 +307,7 @@ El frontend hace `window.location.assign(url)`. En sandbox, usar `sandbox_init_p
 
 Estado **público** de la reserva para la página `/pago/resultado/:id`. No incluye datos personales
 (el UUID cumple la función de "secreto"). El frontend lo consulta cada 3 s mientras el último pago esté
-`PENDIENTE` (máximo 2 minutos), así que debe ser liviano. Debe evaluar la expiración al vuelo.
+`PENDIENTE` (máximo 2 minutos), y también desde que vence `expiraEn` hasta recibir un estado final, así que debe ser liviano. Debe evaluar la expiración al vuelo.
 
 **200**
 ```json
@@ -320,7 +327,7 @@ Estado **público** de la reserva para la página `/pago/resultado/:id`. No incl
 | `estado` | `ultimoPago.estado` | Pantalla |
 |---|---|---|
 | `CONFIRMADA` | — | Confirmada |
-| `PENDIENTE_PAGO` | `PENDIENTE` | Pendiente, con polling y contador |
+| `PENDIENTE_PAGO` | `PENDIENTE` | Pendiente, con polling y contador. Si el cliente volvió de la pasarela sin pagar, puede iniciar otro pago |
 | `PENDIENTE_PAGO` | `ANULADO` / `null` | Pago no completado, con reintento y contador |
 | `PAGO_RECHAZADO` | `RECHAZADO` | Rechazado, con reintento y contador |
 | `EXPIRADA` | — | Expirada |
@@ -441,7 +448,8 @@ y por eso el frontend hace polling.
 ## 5. Endpoints de administración
 
 Todos requieren `Authorization: Bearer <JWT>`. Sin token o con uno inválido o expirado → **401** (el frontend
-cierra la sesión y redirige al login).
+cierra la sesión y redirige al login). El frontend envía el token **solo** a `/api/admin/**`: los endpoints públicos
+no deben exigirlo ni responder 401.
 
 ### 5.1 `POST /api/auth/login`
 

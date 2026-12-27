@@ -1,5 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+/** Error de validación de un campo de la petición (`campo` con notación de punto: `cliente.email`). */
+export interface ErrorCampo {
+  campo: string;
+  mensaje: string;
+}
+
 /**
  * Cuerpo de error del backend: `ProblemDetail` (RFC 9457 / 7807), nativo en Spring Boot 3,
  * con dos extensiones propias: `codigo` (para que el frontend reaccione a casos de negocio)
@@ -12,7 +18,7 @@ export interface ProblemDetail {
   detail?: string;
   instance?: string;
   codigo?: CodigoError;
-  errores?: { campo: string; mensaje: string }[];
+  errores?: ErrorCampo[];
 }
 
 /** Códigos de negocio que el backend puede devolver en `ProblemDetail.codigo`. */
@@ -48,7 +54,7 @@ export class ApiError extends Error {
     /** Mensaje amigable en español, listo para mostrar. */
     readonly mensaje: string,
     readonly codigo?: CodigoError,
-    readonly errores: { campo: string; mensaje: string }[] = [],
+    readonly errores: ErrorCampo[] = [],
   ) {
     super(mensaje);
     this.name = 'ApiError';

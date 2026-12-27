@@ -8,7 +8,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { Router } from '@angular/router';
 import { switchMap, tap } from 'rxjs';
 import { REGLAS_RESERVA } from '../../../../core/config/negocio';
-import { aApiError } from '../../../../core/http/api-error';
+import { aApiError, ErrorCampo } from '../../../../core/http/api-error';
 import { ETIQUETA_METODO_PAGO, MetodoPago, Reserva } from '../../../../core/models';
 import { NotificationService } from '../../../../core/notification/notification.service';
 import { PasarelaRedirectService } from '../../../../core/payment/pasarela-redirect.service';
@@ -17,6 +17,7 @@ import { ReservasApi } from '../../../../core/services/reservas.api';
 import { ClpPipe } from '../../../../shared/pipes/clp.pipe';
 import { DuracionPipe } from '../../../../shared/pipes/duracion.pipe';
 import { FechaClPipe } from '../../../../shared/pipes/fecha-cl.pipe';
+import { EstadoNavegacionResultado } from '../../pago-resultado/vista-resultado';
 import { ReservaFlowStore } from '../reserva-flow.store';
 
 interface OpcionPago {
@@ -144,6 +145,8 @@ export class PasoResumen {
   readonly volver = output<void>();
   /** El horario se ocupó mientras el cliente completaba el formulario. */
   readonly horarioNoDisponible = output<void>();
+  /** El backend rechazó datos del cliente (campos `cliente.*`). */
+  readonly datosInvalidos = output<ErrorCampo[]>();
 
   protected readonly store = inject(ReservaFlowStore);
   private readonly reservasApi = inject(ReservasApi);
@@ -178,21 +181,29 @@ export class PasoResumen {
     this.reservasApi
       .crear({ servicioId: servicio.id, inicio: horario.inicio, cliente })
       .pipe(
-        tap((creada) => (reserva = creada)),
+        tap((creada) => {
+          reserva = creada;
+          this.store.registrarReserva(creada.id);
+        }),
         switchMap((creada) => this.pagosApi.iniciarPago(creada.id, metodo)),
+        // Dentro del pipe para que un fallo al redirigir llegue al manejo de errores de abajo.
+        tap((respuesta) => this.pasarela.redirigir(respuesta)),
       )
       .subscribe({
-        next: (respuesta) => {
-          this.store.finalizar();
-          this.pasarela.redirigir(respuesta);
-        },
         error: (err: unknown) => {
           this.procesando.set(false);
           const error = aApiError(err);
           if (reserva) {
             // La reserva existe pero la pasarela falló: en la página de resultado puede reintentar.
-            this.store.finalizar();
-            void this.router.navigate(['/pago/resultado', (reserva as Reserva).id]);
+            const state: EstadoNavegacionResultado = { pagoSinCompletar: true };
+            this.notifications.errorDe(error);
+            void this.router.navigate(['/pago/resultado', (reserva as Reserva).id], { state });
+            return;
+          }
+          const erroresCliente = error.errores.filter((e) => e.campo.startsWith('cliente.'));
+          if (erroresCliente.length > 0) {
+            this.notifications.error(error.mensaje);
+            this.datosInvalidos.emit(erroresCliente);
             return;
           }
           if (error.codigo === 'HORARIO_NO_DISPONIBLE') {

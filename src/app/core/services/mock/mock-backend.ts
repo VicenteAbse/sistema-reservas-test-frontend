@@ -19,8 +19,9 @@ export class MockBackend {
    * Ejecuta `operacion` contra la base simulada después de una latencia aleatoria.
    * La operación puede lanzar `ApiError` (ver `fallar`). El resultado se clona para
    * que los componentes nunca muten el estado interno.
+   * `sinAviso` equivale a `SIN_AVISO_GLOBAL` en HTTP: la pantalla muestra el error a su manera.
    */
-  responder<T>(operacion: () => T): Observable<T> {
+  responder<T>(operacion: () => T, { sinAviso = false } = {}): Observable<T> {
     const { latenciaMinMs, latenciaMaxMs, tasaError } = this.env.mock;
     const latencia = latenciaMinMs + Math.random() * Math.max(0, latenciaMaxMs - latenciaMinMs);
 
@@ -36,7 +37,7 @@ export class MockBackend {
       }),
       catchError((error: unknown) => {
         const apiError = aApiError(error);
-        this.presenter.presentar(apiError);
+        if (!sinAviso) this.presenter.presentar(apiError);
         return throwError(() => apiError);
       }),
     );

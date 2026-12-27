@@ -50,4 +50,40 @@ describe('ReservaFlowStore', () => {
     expect(restaurado.servicio()?.id).toBe(1);
     expect(restaurado.cliente()).toEqual(CLIENTE);
   });
+
+  describe('reserva pendiente de pago', () => {
+    function conReserva(): ReservaFlowStore {
+      const store = TestBed.inject(ReservaFlowStore);
+      store.iniciar(MASAJE);
+      store.seleccionarFecha('2026-12-02');
+      store.seleccionarHorario(HORARIO);
+      store.guardarCliente(CLIENTE);
+      store.registrarReserva('r-1');
+      return store;
+    }
+
+    it('se recuerda y mantiene el resumen mientras se abre la pasarela', () => {
+      const store = conReserva();
+      expect(store.reservaPendiente()?.id).toBe('r-1');
+      expect(store.horario()).toEqual(HORARIO);
+    });
+
+    it('al retomar el asistente descarta el horario que ya se usó', () => {
+      const store = conReserva();
+      store.iniciar(MASAJE);
+      expect(store.horario()).toBeNull();
+      expect(store.reservaPendiente()?.id).toBe('r-1');
+    });
+
+    it('al olvidarla conserva un horario nuevo ya elegido', () => {
+      const store = conReserva();
+      const otro = { inicio: '2026-12-02T15:00:00-03:00', fin: '2026-12-02T16:00:00-03:00' };
+      store.seleccionarHorario(otro);
+      store.olvidarReserva('otra');
+      expect(store.reservaPendiente()?.id).toBe('r-1');
+      store.olvidarReserva('r-1');
+      expect(store.reservaPendiente()).toBeNull();
+      expect(store.horario()).toEqual(otro);
+    });
+  });
 });

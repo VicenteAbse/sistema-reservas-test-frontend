@@ -1,6 +1,8 @@
 <div class="contenedor pagina">
   @if (cargando()) {
-    <app-cargando mensaje="Consultando el estado de tu reserva…" />
+    <app-cargando
+      [mensaje]="sinConexion() ? 'No logramos conectar con el servidor. Seguimos intentando…' : 'Consultando el estado de tu reserva…'"
+    />
   } @else if (error()) {
     <app-estado-vacio icono="error" titulo="No pudimos mostrar el resultado" [detalle]="error()!">
       <button mat-stroked-button type="button" (click)="iniciarConsulta()">Reintentar</button>
@@ -11,12 +13,16 @@
     @let p = presentacion();
     @if (e && p) {
       <article class="tarjeta" [class]="'tarjeta ' + p.tono" aria-live="polite">
-        @if (consultando() && vista() === 'pendiente') {
+        @if (consultando() && (vista() === 'pendiente' || plazoVencido())) {
           <mat-progress-bar mode="indeterminate" class="barra" aria-label="Consultando el estado del pago" />
         }
         <mat-icon class="icono" aria-hidden="true">{{ p.icono }}</mat-icon>
         <h1>{{ p.titulo }}</h1>
         <p class="detalle">{{ p.detalle }}</p>
+
+        @if (sinConexion()) {
+          <p class="sin-conexion" role="status">No logramos consultar el estado. Seguimos intentando…</p>
+        }
 
         @if (muestraContador()) {
           <app-countdown [expiraEn]="e.expiraEn" (expirado)="alExpirar()" />
@@ -40,12 +46,23 @@
         @if (pollingAgotado()) {
           <div class="aviso">
             <p>
-              Aún no recibimos la confirmación de la pasarela. Si el pago se aprueba, te llegará un correo; también puedes
-              volver a consultar.
+              @if (plazoVencido()) {
+                Aún no tenemos el estado final de tu reserva. Puedes volver a consultar en unos minutos.
+              } @else {
+                Aún no recibimos la confirmación de la pasarela. Si el pago se aprueba, te llegará un correo; también puedes
+                volver a consultar.
+              }
             </p>
             <button mat-stroked-button type="button" (click)="iniciarConsulta()">
               <mat-icon>refresh</mat-icon> Volver a consultar
             </button>
+          </div>
+        }
+
+        @if (vista() === 'pendiente' && !plazoVencido()) {
+          <div class="sin-completar">
+            <p>¿Volviste sin terminar el pago? Si ya pagaste, espera aquí la confirmación para no pagar dos veces.</p>
+            <button mat-stroked-button type="button" (click)="pagoSinCompletar.set(true)">No alcancé a pagar</button>
           </div>
         }
 

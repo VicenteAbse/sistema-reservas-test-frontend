@@ -6,7 +6,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatStepper, MatStepperModule } from '@angular/material/stepper';
 import { RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { aApiError } from '../../../core/http/api-error';
+import { aApiError, ErrorCampo } from '../../../core/http/api-error';
 import { Servicio } from '../../../core/models';
 import { ServiciosApi } from '../../../core/services/servicios.api';
 import { Cargando } from '../../../shared/components/cargando';
@@ -17,6 +17,7 @@ import { PasoDatos } from './pasos/paso-datos';
 import { PasoFechaHora } from './pasos/paso-fecha-hora';
 import { PasoResumen } from './pasos/paso-resumen';
 import { ReservaFlowStore } from './reserva-flow.store';
+import { ReservaPendienteAviso } from './reserva-pendiente-aviso';
 
 /** Asistente de reserva en 3 pasos para el servicio de la URL (/reservar/:servicioId). */
 @Component({
@@ -29,6 +30,7 @@ import { ReservaFlowStore } from './reserva-flow.store';
     PasoFechaHora,
     PasoDatos,
     PasoResumen,
+    ReservaPendienteAviso,
     Cargando,
     EstadoVacio,
     ClpPipe,
@@ -40,6 +42,8 @@ import { ReservaFlowStore } from './reserva-flow.store';
       <a mat-button routerLink="/" fragment="servicios" class="volver">
         <mat-icon>arrow_back</mat-icon> Servicios
       </a>
+
+      <app-reserva-pendiente-aviso />
 
       @if (cargando()) {
         <app-cargando mensaje="Cargando servicio…" />
@@ -63,11 +67,15 @@ import { ReservaFlowStore } from './reserva-flow.store';
             <app-paso-fecha-hora #pasoFecha [servicio]="servicio" (continuar)="avanzar(stepper)" />
           </mat-step>
           <mat-step label="Tus datos" [completed]="store.datosCompletos()">
-            <app-paso-datos (continuar)="avanzar(stepper)" (volver)="stepper.previous()" />
+            <app-paso-datos #pasoDatos (continuar)="avanzar(stepper)" (volver)="stepper.previous()" />
           </mat-step>
           <mat-step label="Confirmar y pagar">
             @if (pasoActual() === 2) {
-              <app-paso-resumen (volver)="stepper.previous()" (horarioNoDisponible)="volverAElegirHorario()" />
+              <app-paso-resumen
+                (volver)="stepper.previous()"
+                (horarioNoDisponible)="volverAElegirHorario()"
+                (datosInvalidos)="volverADatos($event)"
+              />
             }
           </mat-step>
         </mat-stepper>
@@ -101,6 +109,7 @@ export class ReservarPage {
 
   private readonly stepper = viewChild<MatStepper>('stepper');
   private readonly pasoFecha = viewChild<PasoFechaHora>('pasoFecha');
+  private readonly pasoDatos = viewChild<PasoDatos>('pasoDatos');
 
   constructor() {
     effect(() => this.cargar(Number(this.servicioId())));
@@ -120,6 +129,13 @@ export class ReservarPage {
     const stepper = this.stepper();
     if (stepper) stepper.selectedIndex = 0;
     this.pasoFecha()?.recargar();
+  }
+
+  /** Vuelve al paso de datos y marca los campos que rechazó el backend. */
+  protected volverADatos(errores: ErrorCampo[]): void {
+    const stepper = this.stepper();
+    if (stepper) stepper.selectedIndex = 1;
+    this.pasoDatos()?.mostrarErrores(errores);
   }
 
   private cargar(id: number): void {

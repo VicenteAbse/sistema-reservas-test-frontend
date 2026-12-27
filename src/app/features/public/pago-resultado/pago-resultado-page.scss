@@ -39,6 +39,12 @@ dd { margin: 0; }
   color: var(--app-color-on-pendiente-container);
   p { margin: 0 0 8px; }
 }
+.sin-conexion { margin: 0 0 16px; font: var(--mat-sys-body-small); color: var(--mat-sys-error); }
+.sin-completar {
+  margin-top: 20px;
+  color: var(--mat-sys-on-surface-variant);
+  p { margin: 0 0 8px; font: var(--mat-sys-body-small); }
+}
 .reintento { margin-top: 20px; p { margin: 0 0 8px; font: var(--mat-sys-title-small); } }
 .botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 mat-progress-spinner { display: inline-block; margin-right: 6px; }

@@ -9,6 +9,8 @@ export interface OpcionesPolling<T> {
   terminado: (valor: T) => boolean;
   /** Errores que cortan el polling (ej. 404). El resto se ignora y se reintenta en el siguiente ciclo. */
   esErrorFatal?: (error: unknown) => boolean;
+  /** Avisa de cada error transitorio, por si la pantalla quiere mostrar que sigue intentando. */
+  alFallar?: (error: unknown) => void;
 }
 
 /**
@@ -17,10 +19,18 @@ export interface OpcionesPolling<T> {
  * - Los errores transitorios (red, 5xx) no detienen el polling.
  */
 export function sondear<T>(consulta: () => Observable<T>, opciones: OpcionesPolling<T>): Observable<T> {
-  const { intervaloMs, duracionMaxMs, terminado, esErrorFatal = () => false } = opciones;
+  const { intervaloMs, duracionMaxMs, terminado, esErrorFatal = () => false, alFallar } = opciones;
   return timer(0, intervaloMs).pipe(
     takeUntil(timer(duracionMaxMs)),
-    exhaustMap(() => consulta().pipe(catchError((e: unknown) => (esErrorFatal(e) ? throwError(() => e) : EMPTY)))),
+    exhaustMap(() =>
+      consulta().pipe(
+        catchError((e: unknown) => {
+          if (esErrorFatal(e)) return throwError(() => e);
+          alFallar?.(e);
+          return EMPTY;
+        }),
+      ),
+    ),
     takeWhile((valor) => !terminado(valor), true),
   );
 }

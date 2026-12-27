@@ -7,14 +7,18 @@ import { provideEstrategiasRedireccion } from './redireccion-pago';
 describe('PasarelaRedirectService', () => {
   let service: PasarelaRedirectService;
   const assign = vi.fn();
+  const reload = vi.fn();
+  const addEventListener = vi.fn();
 
   beforeEach(() => {
     assign.mockReset();
+    reload.mockReset();
+    addEventListener.mockReset();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         provideEstrategiasRedireccion(),
-        { provide: WINDOW, useValue: { location: { assign } } },
+        { provide: WINDOW, useValue: { location: { assign, reload }, addEventListener } },
       ],
     });
     service = TestBed.inject(PasarelaRedirectService);
@@ -42,6 +46,23 @@ describe('PasarelaRedirectService', () => {
   it('GET_REDIRECT externo usa window.location.assign', () => {
     service.ejecutar({ tipo: 'GET_REDIRECT', url: 'https://www.mercadopago.cl/checkout' });
     expect(assign).toHaveBeenCalledWith('https://www.mercadopago.cl/checkout');
+  });
+
+  it('redirigir: si falta el token lanza un ApiError con un mensaje para el cliente', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(() => service.redirigir({ pagoId: 1, metodo: 'WEBPAY', url: 'https://x', token: null })).toThrow(
+      expect.objectContaining({ mensaje: expect.stringContaining('No pudimos abrir la pasarela') }),
+    );
+  });
+
+  it('al volver con "atrás" a una página restaurada por el navegador, la recarga', () => {
+    service.ejecutar({ tipo: 'GET_REDIRECT', url: 'https://www.mercadopago.cl/checkout' });
+    const [evento, alMostrar] = addEventListener.mock.calls[0] as [string, (e: { persisted: boolean }) => void];
+    expect(evento).toBe('pageshow');
+    alMostrar({ persisted: false });
+    expect(reload).not.toHaveBeenCalled();
+    alMostrar({ persisted: true });
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('FORM_POST externo crea un formulario oculto y lo envía', () => {

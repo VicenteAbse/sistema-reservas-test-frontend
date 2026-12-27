@@ -23,8 +23,10 @@ import {
       @if (useMocks) {
         <p class="aviso">
           <mat-icon aria-hidden="true">info</mat-icon>
-          En esta demo la pasarela está <strong>simulada</strong>: elegirás "aprobar" o "rechazar" sin ingresar
-          tarjeta. Estos datos sirven cuando el sitio se conecta a los ambientes sandbox reales.
+          <span>
+            En esta demo la pasarela está <strong>simulada</strong>: elegirás "aprobar" o "rechazar" sin ingresar
+            tarjeta. Estos datos sirven cuando el sitio se conecta a los ambientes sandbox reales.
+          </span>
         </p>
       }
       <mat-tab-group mat-stretch-tabs="false">
@@ -108,6 +110,7 @@ import {
       border-radius: 8px;
       background: var(--mat-sys-secondary-container);
       color: var(--mat-sys-on-secondary-container);
+      mat-icon { flex-shrink: 0; }
     }
     .tabla-scroll { overflow-x: auto; margin-top: 12px; }
     table { border-collapse: collapse; width: 100%; font: var(--mat-sys-body-medium); }

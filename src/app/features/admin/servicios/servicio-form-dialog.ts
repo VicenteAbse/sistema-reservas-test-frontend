@@ -6,6 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { aApiError } from '../../../core/http/api-error';
+import { aplicarErroresServidor } from '../../../core/http/errores-formulario';
 import { Servicio } from '../../../core/models';
 import { AdminServiciosApi } from '../../../core/services/admin.api';
 
@@ -25,20 +26,23 @@ import { AdminServiciosApi } from '../../../core/services/admin.api';
           <mat-label>Nombre</mat-label>
           <input matInput formControlName="nombre" maxlength="80" />
           @if (form.controls.nombre.invalid) {
-            <mat-error>Ingresa un nombre de 3 a 80 caracteres.</mat-error>
+            <mat-error>{{ form.controls.nombre.getError('servidor') ?? 'Ingresa un nombre de 3 a 80 caracteres.' }}</mat-error>
           }
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>Descripción</mat-label>
           <textarea matInput formControlName="descripcion" rows="3" maxlength="300"></textarea>
           <mat-hint align="end">{{ form.controls.descripcion.value.length }}/300</mat-hint>
+          @if (form.controls.descripcion.invalid) {
+            <mat-error>{{ form.controls.descripcion.getError('servidor') ?? 'Máximo 300 caracteres.' }}</mat-error>
+          }
         </mat-form-field>
         <div class="fila">
           <mat-form-field appearance="outline">
             <mat-label>Duración (min)</mat-label>
             <input matInput type="number" formControlName="duracionMinutos" min="15" max="480" step="15" />
             @if (form.controls.duracionMinutos.invalid) {
-              <mat-error>Entre 15 y 480, múltiplo de 15.</mat-error>
+              <mat-error>{{ form.controls.duracionMinutos.getError('servidor') ?? 'Entre 15 y 480, múltiplo de 15.' }}</mat-error>
             }
           </mat-form-field>
           <mat-form-field appearance="outline">
@@ -46,7 +50,7 @@ import { AdminServiciosApi } from '../../../core/services/admin.api';
             <span matTextPrefix>$&nbsp;</span>
             <input matInput type="number" formControlName="precio" min="1000" step="10" />
             @if (form.controls.precio.invalid) {
-              <mat-error>Mínimo $1.000, sin decimales.</mat-error>
+              <mat-error>{{ form.controls.precio.getError('servidor') ?? 'Mínimo $1.000, sin decimales.' }}</mat-error>
             }
           </mat-form-field>
         </div>
@@ -95,7 +99,9 @@ export class ServicioFormDialog {
     accion.subscribe({
       next: (guardado) => this.ref.close(guardado),
       error: (err: unknown) => {
-        this.error.set(aApiError(err).mensaje);
+        const { mensaje, errores } = aApiError(err);
+        const generales = aplicarErroresServidor(this.form, errores);
+        this.error.set(generales.length > 0 ? generales.join(' ') : mensaje);
         this.guardando.set(false);
       },
     });

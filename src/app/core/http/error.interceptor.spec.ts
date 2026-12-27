@@ -3,9 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { provideTestEnv } from '../../../testing/test-env';
 import { AuthService } from '../auth/auth.service';
 import { NotificationService } from '../notification/notification.service';
 import { ApiError } from './api-error';
+import { sinAvisoGlobal } from './contexto-peticion';
 import { errorInterceptor } from './error.interceptor';
 
 describe('errorInterceptor', () => {
@@ -19,6 +21,7 @@ describe('errorInterceptor', () => {
     cerrarSesion.mockReset();
     TestBed.configureTestingModule({
       providers: [
+        provideTestEnv({ apiUrl: '/api' }),
         provideRouter([]),
         provideHttpClient(withInterceptors([errorInterceptor])),
         provideHttpClientTesting(),
@@ -73,6 +76,20 @@ describe('errorInterceptor', () => {
     await fallar(401, null, '/api/admin/reservas');
     expect(cerrarSesion).toHaveBeenCalled();
     expect(navigate.mock.calls[0][0]).toEqual(['/admin/login']);
+  });
+
+  it('un 401 de un endpoint público no cierra la sesión ni redirige', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    await fallar(401, null, '/api/servicios');
+    expect(cerrarSesion).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('con SIN_AVISO_GLOBAL entrega el error pero no muestra el snackbar', async () => {
+    const promesa = firstValueFrom(http.get('/api/z', { context: sinAvisoGlobal() })).catch((e: unknown) => e as ApiError);
+    ctrl.expectOne('/api/z').flush(null, { status: 503, statusText: 'Error' });
+    expect(((await promesa) as ApiError).status).toBe(503);
+    expect(notificar).not.toHaveBeenCalled();
   });
 
   it('un 401 del propio login no redirige (credenciales inválidas)', async () => {

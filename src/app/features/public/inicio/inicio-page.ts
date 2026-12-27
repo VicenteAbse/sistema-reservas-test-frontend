@@ -10,10 +10,11 @@ import { Cargando } from '../../../shared/components/cargando';
 import { EstadoVacio } from '../../../shared/components/estado-vacio';
 import { ClpPipe } from '../../../shared/pipes/clp.pipe';
 import { DuracionPipe } from '../../../shared/pipes/duracion.pipe';
+import { ReservaPendienteAviso } from '../reservar/reserva-pendiente-aviso';
 
 @Component({
   selector: 'app-inicio-page',
-  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, ClpPipe, DuracionPipe, Cargando, EstadoVacio],
+  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, ClpPipe, DuracionPipe, Cargando, EstadoVacio, ReservaPendienteAviso],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './inicio-page.html',
   styleUrl: './inicio-page.scss',

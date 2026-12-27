@@ -15,7 +15,8 @@ que no llegan. Esta aplicación:
 - **retiene la hora 10 minutos** mientras el cliente paga, con un contador visible, y la libera sola si no paga;
 - confirma la reserva **solo cuando la pasarela aprueba el pago**, incluidos los pagos que quedan "pendientes"
   y se resuelven después (polling del estado);
-- permite **reintentar el pago** con otro medio si fue rechazado, sin perder la hora;
+- permite **reintentar el pago** con otro medio si fue rechazado, o retomarlo si el cliente volvió atrás desde la
+  pasarela, sin perder la hora;
 - da al negocio un panel con reservas, pagos (proveedor, monto, estado, id de transacción), servicios y horarios.
 
 ## Aspectos técnicos destacados
@@ -40,7 +41,7 @@ que no llegan. Esta aplicación:
 - **Contrato de API documentado** en [`docs/api-contract.md`](docs/api-contract.md), listo para implementar
   el backend en Spring Boot (endpoints, ejemplos, errores, máquina de estados e integración con Transbank
   y Mercado Pago).
-- **82 tests unitarios** (Vitest): flujo de pago del backend simulado, servicios HTTP, guards, interceptores,
+- **99 tests unitarios** (Vitest): flujo de pago del backend simulado, servicios HTTP, guards, interceptores,
   redirección a pasarelas, polling, contador, validadores y pipes.
 
 ## Cómo correrlo

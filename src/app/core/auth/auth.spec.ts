@@ -71,16 +71,18 @@ describe('Autenticación', () => {
   });
 
   describe('authInterceptor', () => {
-    it('agrega el Bearer token solo a llamadas a la API', () => {
+    it('agrega el Bearer token solo a los endpoints del panel', () => {
       configurar();
       TestBed.inject(AuthService).iniciarSesion({ email: 'a@b.cl', password: 'x' }).subscribe();
       const http = TestBed.inject(HttpClient);
       const ctrl = TestBed.inject(HttpTestingController);
 
       http.get(`${API}/admin/reservas`).subscribe();
+      http.get(`${API}/servicios`).subscribe();
       http.get('https://otro-dominio.cl/datos').subscribe();
 
       expect(ctrl.expectOne(`${API}/admin/reservas`).request.headers.get('Authorization')).toBe('Bearer jwt.de.prueba');
+      expect(ctrl.expectOne(`${API}/servicios`).request.headers.has('Authorization')).toBe(false);
       expect(ctrl.expectOne('https://otro-dominio.cl/datos').request.headers.has('Authorization')).toBe(false);
       ctrl.verify();
     });

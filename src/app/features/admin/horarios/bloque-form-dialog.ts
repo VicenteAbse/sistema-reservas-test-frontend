@@ -8,6 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Observable } from 'rxjs';
 import { aApiError } from '../../../core/http/api-error';
+import { aplicarErroresServidor } from '../../../core/http/errores-formulario';
 import { BloqueHorario } from '../../../core/models';
 import { AdminHorariosApi } from '../../../core/services/admin.api';
 import { aFechaLocal, deFechaLocal } from '../../../core/utils/fechas';
@@ -51,7 +52,7 @@ function horasValidas(group: AbstractControl): ValidationErrors | null {
             <input matInput [matDatepicker]="pickerDia" formControlName="desde" />
             <mat-datepicker-toggle matIconSuffix [for]="pickerDia" />
             <mat-datepicker #pickerDia />
-            <mat-error>Ingresa una fecha válida.</mat-error>
+            <mat-error>{{ form.controls.desde.getError('servidor') ?? 'Ingresa una fecha válida.' }}</mat-error>
           </mat-form-field>
         } @else {
           <mat-form-field appearance="outline">
@@ -62,7 +63,9 @@ function horasValidas(group: AbstractControl): ValidationErrors | null {
             </mat-date-range-input>
             <mat-datepicker-toggle matIconSuffix [for]="pickerRango" />
             <mat-date-range-picker #pickerRango />
-            <mat-error>Ingresa un rango válido.</mat-error>
+            <mat-error>
+              {{ form.controls.desde.getError('servidor') ?? form.controls.hasta.getError('servidor') ?? 'Ingresa un rango válido.' }}
+            </mat-error>
           </mat-form-field>
           <fieldset>
             <legend>Días de la semana</legend>
@@ -77,10 +80,12 @@ function horasValidas(group: AbstractControl): ValidationErrors | null {
           <mat-form-field appearance="outline">
             <mat-label>Desde</mat-label>
             <input matInput type="time" formControlName="horaInicio" step="900" />
+            <mat-error>{{ form.controls.horaInicio.getError('servidor') ?? 'Ingresa una hora.' }}</mat-error>
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>Hasta</mat-label>
             <input matInput type="time" formControlName="horaFin" step="900" />
+            <mat-error>{{ form.controls.horaFin.getError('servidor') ?? 'Ingresa una hora.' }}</mat-error>
           </mat-form-field>
         </div>
         @if (form.hasError('rangoHoras')) {
@@ -144,7 +149,10 @@ export class BloqueFormDialog {
     accion.subscribe({
       next: (resultado) => this.ref.close(Array.isArray(resultado) ? resultado : [resultado]),
       error: (err: unknown) => {
-        this.error.set(aApiError(err).mensaje);
+        const { mensaje, errores } = aApiError(err);
+        // En el modo "día" la API llama `fecha` a lo que el formulario guarda en `desde`.
+        const generales = aplicarErroresServidor(this.form, errores, (campo) => (campo === 'fecha' ? 'desde' : campo));
+        this.error.set(generales.length > 0 ? generales.join(' ') : mensaje);
         this.guardando.set(false);
       },
     });

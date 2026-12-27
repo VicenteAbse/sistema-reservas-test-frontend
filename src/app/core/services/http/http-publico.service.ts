@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { sinAvisoGlobal } from '../../http/contexto-peticion';
 import {
   CrearReservaRequest,
   EstadoReservaResponse,
@@ -62,7 +63,9 @@ export class HttpReservasApi extends ReservasApi {
   }
 
   consultarEstado(reservaId: string): Observable<EstadoReservaResponse> {
-    return this.http.get<EstadoReservaResponse>(`${this.base}/reservas/${reservaId}/estado`);
+    return this.http.get<EstadoReservaResponse>(`${this.base}/reservas/${reservaId}/estado`, {
+      context: sinAvisoGlobal(),
+    });
   }
 }
 

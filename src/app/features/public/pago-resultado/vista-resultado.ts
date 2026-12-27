@@ -3,6 +3,12 @@ import { EstadoReservaResponse } from '../../../core/models';
 /** Lo que ve el cliente en la página de resultado, derivado del estado de la reserva y su último pago. */
 export type VistaResultado = 'confirmada' | 'pendiente' | 'rechazada' | 'sin-pago' | 'expirada' | 'cancelada';
 
+/** `history.state` con el que se puede abrir la página de resultado. */
+export interface EstadoNavegacionResultado {
+  /** El cliente no terminó el pago en la pasarela, aunque el backend aún lo tenga PENDIENTE. */
+  pagoSinCompletar?: boolean;
+}
+
 export function vistaResultado(estado: EstadoReservaResponse): VistaResultado {
   switch (estado.estado) {
     case 'CONFIRMADA':
