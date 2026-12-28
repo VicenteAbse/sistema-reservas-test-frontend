@@ -40,6 +40,8 @@ export interface Reserva {
 export interface UltimoPagoResumen {
   metodo: MetodoPago;
   estado: EstadoPago;
+  /** Identifica el intento de pago en la pantalla, en el registro del backend y en la pasarela. */
+  referencia: string;
 }
 
 /** Respuesta pública y acotada de GET /reservas/{id}/estado (sin datos personales). */

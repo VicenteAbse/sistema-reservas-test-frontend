@@ -98,7 +98,13 @@ export class MockReservasApi extends ReservasApi {
         inicio: reserva.inicio,
         monto: reserva.monto,
         expiraEn: reserva.expiraEn,
-        ultimoPago: ultimo ? { metodo: ultimo.metodo, estado: ultimo.estado } : null,
+        ultimoPago: ultimo
+          ? {
+              metodo: ultimo.metodo,
+              estado: ultimo.estado,
+              referencia: `R${ultimo.id}-${reserva.id.slice(0, 8).toUpperCase()}`,
+            }
+          : null,
       };
     }, { sinAviso: true });
   }

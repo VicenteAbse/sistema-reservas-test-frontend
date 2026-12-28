@@ -41,6 +41,10 @@
           }
           <dt>N° de reserva</dt>
           <dd class="mono">{{ e.reservaId.slice(0, 8).toUpperCase() }}</dd>
+          @if (e.ultimoPago?.referencia; as referencia) {
+            <dt>Código de pago</dt>
+            <dd class="mono">{{ referencia }}</dd>
+          }
         </dl>
 
         @if (pollingAgotado()) {

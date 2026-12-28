@@ -88,7 +88,7 @@ describe('Backend simulado: flujo de reserva y pago', () => {
 
     const estado = await firstValueFrom(reservas.consultarEstado(reserva.id));
     expect(estado.estado).toBe('CONFIRMADA');
-    expect(estado.ultimoPago).toEqual({ metodo: 'WEBPAY', estado: 'APROBADO' });
+    expect(estado.ultimoPago).toMatchObject({ metodo: 'WEBPAY', estado: 'APROBADO' });
   });
 
   it('pago rechazado → PAGO_RECHAZADO, y se puede reintentar mientras no expire', async () => {
@@ -100,7 +100,7 @@ describe('Backend simulado: flujo de reserva y pago', () => {
     await firstValueFrom(pagos.iniciarPago(reserva.id, 'MERCADO_PAGO'));
     const estado = await firstValueFrom(reservas.consultarEstado(reserva.id));
     expect(estado.estado).toBe('PENDIENTE_PAGO');
-    expect(estado.ultimoPago).toEqual({ metodo: 'MERCADO_PAGO', estado: 'PENDIENTE' });
+    expect(estado.ultimoPago).toMatchObject({ metodo: 'MERCADO_PAGO', estado: 'PENDIENTE' });
   });
 
   it('pago pendiente se aprueba solo a los 15 segundos', async () => {

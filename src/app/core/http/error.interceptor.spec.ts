@@ -56,6 +56,12 @@ describe('errorInterceptor', () => {
     expect(notificar).not.toHaveBeenCalled();
   });
 
+  it('agrega el código de la solicitud al mensaje para poder encontrar el error', async () => {
+    const error = await fallar(500, { detail: 'técnico', codigoSolicitud: 'K7F3-9QPX' });
+    expect(error.mensaje).toBe('Ocurrió un error en el servidor. Inténtalo nuevamente en unos minutos.\nCódigo: K7F3-9QPX');
+    expect(notificar).toHaveBeenCalledWith(error.mensaje);
+  });
+
   it('un 500 muestra un mensaje genérico (nunca el detalle técnico) y notifica', async () => {
     const error = await fallar(500, { detail: 'NullPointerException en ReservaService' });
     expect(error.mensaje).not.toContain('NullPointer');

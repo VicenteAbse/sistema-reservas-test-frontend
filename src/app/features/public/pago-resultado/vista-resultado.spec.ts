@@ -20,8 +20,8 @@ describe('vistaResultado', () => {
     [estado({ estado: 'PAGO_RECHAZADO' }), 'rechazada'],
     [estado({ estado: 'EXPIRADA' }), 'expirada'],
     [estado({ estado: 'CANCELADA' }), 'cancelada'],
-    [estado({ ultimoPago: { metodo: 'WEBPAY', estado: 'PENDIENTE' } }), 'pendiente'],
-    [estado({ ultimoPago: { metodo: 'WEBPAY', estado: 'ANULADO' } }), 'sin-pago'],
+    [estado({ ultimoPago: { metodo: 'WEBPAY', estado: 'PENDIENTE', referencia: 'R1-abcd1234' } }), 'pendiente'],
+    [estado({ ultimoPago: { metodo: 'WEBPAY', estado: 'ANULADO', referencia: 'R1-abcd1234' } }), 'sin-pago'],
     [estado({ ultimoPago: null }), 'sin-pago'],
   ] as const)('%# → %s', (entrada, esperado) => {
     expect(vistaResultado(entrada)).toBe(esperado);

@@ -18,9 +18,9 @@ const PENDIENTE: EstadoReservaResponse = {
   inicio: '2026-12-02T10:00:00-03:00',
   monto: 30000,
   expiraEn: '2026-12-01T10:10:00-03:00',
-  ultimoPago: { metodo: 'WEBPAY', estado: 'PENDIENTE' },
+  ultimoPago: { metodo: 'WEBPAY', estado: 'PENDIENTE', referencia: 'R1-abcd1234' },
 };
-const ANULADO: EstadoReservaResponse = { ...PENDIENTE, ultimoPago: { metodo: 'WEBPAY', estado: 'ANULADO' } };
+const ANULADO: EstadoReservaResponse = { ...PENDIENTE, ultimoPago: { metodo: 'WEBPAY', estado: 'ANULADO', referencia: 'R1-abcd1234' } };
 
 describe('PagoResultadoPage', () => {
   const consultarEstado = vi.fn<() => Observable<EstadoReservaResponse>>();

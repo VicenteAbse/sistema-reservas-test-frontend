@@ -12,7 +12,8 @@ export class NotificationService {
   }
 
   error(mensaje: string): void {
-    this.abrir(mensaje, 'snack-error', 6000);
+    // Más tiempo que los demás: puede traer un código que el usuario quiera anotar o capturar.
+    this.abrir(mensaje, 'snack-error', 12_000);
   }
 
   /** Muestra el mensaje de un error de API, salvo los globales (ya notificados por ApiErrorPresenter). */

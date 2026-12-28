@@ -98,7 +98,7 @@ import { emailEstricto } from '../../../shared/validators/validadores';
     .marca { display: inline-flex; gap: 6px; align-items: center; text-decoration: none; color: var(--mat-sys-primary); }
     h1 { margin: 0 0 8px; font: var(--mat-sys-headline-small); font-family: var(--mat-sys-display-medium-font); }
     .error, .aviso { margin: 0 0 8px; padding: 10px 12px; border-radius: 8px; }
-    .error { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
+    .error { background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); white-space: pre-line; }
     .aviso { background: var(--app-color-pendiente-container); color: var(--app-color-on-pendiente-container); }
     mat-progress-spinner { display: inline-block; margin-right: 8px; }
     .demo {

@@ -23,6 +23,8 @@ El backend (Spring Boot) es otro repositorio; su contrato está en `docs/api-con
   globales (sin conexión, 5xx, 403) ya se notifican en `ApiErrorPresenter`; las pantallas manejan los de negocio
   (409, 400, 404) por `codigo`. Los errores por campo (`ApiError.errores`) se muestran con
   `aplicarErroresServidor()`. Las consultas en segundo plano usan `sinAvisoGlobal()` y avisan en la propia pantalla.
+- **Códigos:** `ApiError.mensaje` ya trae el código de la solicitud en una segunda línea, si el backend lo envió. No
+  armarlo a mano; donde se muestre, usar `white-space: pre-line`.
 - **Sesión:** el token se envía solo a `/admin/**`, y solo un 401 de esos endpoints lleva al login.
 - **Redirección a pasarelas:** `PasarelaRedirectService` + `EstrategiaRedireccion` por método
   (`FORM_POST` para Webpay, `GET_REDIRECT` para Mercado Pago). Una pasarela nueva = una estrategia nueva.

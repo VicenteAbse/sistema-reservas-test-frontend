@@ -168,11 +168,15 @@ export class PagoResultadoPage {
     this.consultando.set(true);
     this.error.set(null);
 
+    let ultimaFalla = 'No pudimos consultar el estado de tu reserva.';
     this.polling = sondear(() => this.reservasApi.consultarEstado(id), {
       ...POLLING,
       terminado: (e) => (this.plazoVencido() ? esDefinitiva(vistaResultado(e)) : vistaResultado(e) !== 'pendiente'),
       esErrorFatal: (e) => aApiError(e).status === 404,
-      alFallar: () => this.sinConexion.set(true),
+      alFallar: (e) => {
+        this.sinConexion.set(true);
+        ultimaFalla = aApiError(e).mensaje;
+      },
     }).subscribe({
       next: (estado) => {
         this.estado.set(estado);
@@ -194,7 +198,7 @@ export class PagoResultadoPage {
         if (v === 'pendiente' || (v && this.plazoVencido() && !esDefinitiva(v))) {
           this.pollingAgotado.set(true);
         } else if (!v) {
-          this.error.set('No pudimos consultar el estado de tu reserva.');
+          this.error.set(ultimaFalla);
         }
       },
     });

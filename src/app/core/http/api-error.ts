@@ -8,8 +8,8 @@ export interface ErrorCampo {
 
 /**
  * Cuerpo de error del backend: `ProblemDetail` (RFC 9457 / 7807), nativo en Spring Boot 3,
- * con dos extensiones propias: `codigo` (para que el frontend reaccione a casos de negocio)
- * y `errores` (validaciones por campo).
+ * con extensiones propias: `codigo` (para que el frontend reaccione a casos de negocio),
+ * `errores` (validaciones por campo) y `codigoSolicitud` (para encontrar el error en el registro).
  */
 export interface ProblemDetail {
   type?: string;
@@ -19,6 +19,8 @@ export interface ProblemDetail {
   instance?: string;
   codigo?: CodigoError;
   errores?: ErrorCampo[];
+  /** Identifica la solicitud en el registro del backend, ej. "K7F3-9QPX". */
+  codigoSolicitud?: string;
 }
 
 /** Códigos de negocio que el backend puede devolver en `ProblemDetail.codigo`. */
@@ -31,6 +33,7 @@ export type CodigoError =
   | 'BLOQUE_SUPERPUESTO'
   | 'BLOQUE_CON_RESERVAS'
   | 'NO_ENCONTRADO'
+  | 'DEMASIADOS_INTENTOS'
   | 'ERROR_PASARELA'
   | 'ERROR_INTERNO';
 
@@ -51,7 +54,7 @@ const MENSAJE_SERVIDOR = 'Ocurrió un error en el servidor. Inténtalo nuevament
 export class ApiError extends Error {
   constructor(
     readonly status: number,
-    /** Mensaje amigable en español, listo para mostrar. */
+    /** Mensaje amigable en español, listo para mostrar. Termina con el código de la solicitud, si lo hay. */
     readonly mensaje: string,
     readonly codigo?: CodigoError,
     readonly errores: ErrorCampo[] = [],
@@ -68,7 +71,9 @@ export class ApiError extends Error {
   static desdeProblema(status: number, problema?: ProblemDetail | null): ApiError {
     const generico = status >= 500 ? MENSAJE_SERVIDOR : (MENSAJES_POR_STATUS[status] ?? MENSAJE_SERVIDOR);
     // Para 5xx nunca mostramos el detalle técnico del servidor.
-    const mensaje = status >= 500 ? generico : problema?.detail || generico;
+    const detalle = status >= 500 ? generico : problema?.detail || generico;
+    const codigo = problema?.codigoSolicitud;
+    const mensaje = codigo ? `${detalle}\nCódigo: ${codigo}` : detalle;
     return new ApiError(status, mensaje, problema?.codigo, problema?.errores ?? []);
   }
 

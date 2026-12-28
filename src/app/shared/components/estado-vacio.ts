@@ -19,8 +19,8 @@ import { MatIconModule } from '@angular/material/icon';
   styles: `
     .vacio { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 40px 16px; }
     mat-icon { width: 48px; height: 48px; font-size: 48px; color: var(--mat-sys-outline); }
-    .titulo { margin: 8px 0 0; font: var(--mat-sys-title-medium); }
-    .detalle { margin: 0 0 12px; color: var(--mat-sys-on-surface-variant); }
+    .titulo { margin: 8px 0 0; font: var(--mat-sys-title-medium); white-space: pre-line; }
+    .detalle { margin: 0 0 12px; color: var(--mat-sys-on-surface-variant); white-space: pre-line; }
   `,
 })
 export class EstadoVacio {

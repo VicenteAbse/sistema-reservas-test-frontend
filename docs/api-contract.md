@@ -1,6 +1,6 @@
 # Contrato de la API: Sistema de reservas con pago anticipado
 
-**Versión:** 1.1 · **Consumidor:** frontend Angular (este repositorio) · **Proveedor:** backend Spring Boot 4 con Java 21 (por construir)
+**Versión:** 1.2 · **Consumidor:** frontend Angular (este repositorio) · **Proveedor:** backend Spring Boot 4 con Java 21 (por construir)
 
 Este documento es la fuente de verdad del contrato. El frontend lo implementa en `src/app/core/services/http/`
 y lo simula en `src/app/core/services/mock/`. El mock (`MockDatabase`) aplica las mismas reglas de negocio,
@@ -45,10 +45,12 @@ Spring Boot 4 usa **Jackson 3** (paquete `tools.jackson`). Los `LocalTime` se es
 ### 1.1 Errores: `ProblemDetail` (RFC 9457)
 
 Todas las respuestas de error usan `application/problem+json` (nativo en Spring Boot con
-`spring.mvc.problemdetails.enabled=true` y un `@RestControllerAdvice`). Se agregan dos propiedades propias:
+`spring.mvc.problemdetails.enabled=true` y un `@RestControllerAdvice`). Se agregan tres propiedades propias:
 
 - `codigo`: código de negocio estable que el frontend usa para decidir qué hacer.
 - `errores`: lista de errores de validación por campo (solo en 400).
+- `codigoSolicitud`: identifica la solicitud en el registro del backend (ver 1.3). El frontend lo muestra junto al
+  mensaje de error.
 
 ```json
 {
@@ -57,7 +59,8 @@ Todas las respuestas de error usan `application/problem+json` (nativo en Spring 
   "status": 409,
   "detail": "El horario seleccionado ya no está disponible. Elige otro, por favor.",
   "instance": "/api/reservas",
-  "codigo": "HORARIO_NO_DISPONIBLE"
+  "codigo": "HORARIO_NO_DISPONIBLE",
+  "codigoSolicitud": "K7F3-9QPX"
 }
 ```
 
@@ -106,6 +109,16 @@ Endpoints paginados: query `page` (base 0) y `size`. Respuesta con el formato `P
 }
 ```
 
+### 1.3 Seguimiento de solicitudes
+
+Cada solicitud recibe un código corto (`K7F3-9QPX`, sin caracteres que se confundan). Acompaña a todas sus líneas del
+registro, viaja en la cabecera `X-Codigo-Solicitud` de **toda** respuesta y en `codigoSolicitud` de los errores.
+
+El registro incluye método, ruta, estado y duración. **No** incluye parámetros ni cuerpos: llevan datos personales y
+tokens de pago.
+
+Los pagos se identifican además con `ultimoPago.referencia` (3.7), que el cliente ve como "Código de pago".
+
 ---
 
 ## 2. Modelo de dominio
@@ -139,6 +152,9 @@ stateDiagram-v2
 - Si el cliente **anula** el pago en la pasarela (Webpay `TBK_TOKEN`), el pago queda `ANULADO` y la reserva
   **sigue** en `PENDIENTE_PAGO` (puede reintentar).
 - Si la pasarela aprueba un pago fuera de plazo o ya reemplazado por otro, se aplica la sección 2.4.
+
+Todo pago `RECHAZADO` o `ANULADO` guarda su `motivo` en palabras (ej. "Transbank -4: rechazada por el emisor de la
+tarjeta"), para el negocio.
 
 Estados del pago: `PENDIENTE` (creado, esperando la pasarela) → `APROBADO` | `RECHAZADO` | `ANULADO`.
 Al iniciar un pago nuevo, cualquier pago `PENDIENTE` anterior de la misma reserva pasa a `ANULADO`. `RECHAZADO` y `ANULADO` no son
@@ -358,11 +374,12 @@ Estado **público** de la reserva para la página `/pago/resultado/:id`. No incl
   "inicio": "2026-12-02T10:00:00-03:00",
   "monto": 32990,
   "expiraEn": "2026-11-28T11:56:12-03:00",
-  "ultimoPago": { "metodo": "MERCADO_PAGO", "estado": "PENDIENTE" }
+  "ultimoPago": { "metodo": "MERCADO_PAGO", "estado": "PENDIENTE", "referencia": "R55-62C27226" }
 }
 ```
 
-`ultimoPago` es `null` si nunca se inició un pago. Cómo lo interpreta el frontend:
+`ultimoPago.referencia` identifica el intento de pago (es el `buyOrder` en Webpay). El motivo de un rechazo no se
+expone aquí. `ultimoPago` es `null` si nunca se inició un pago. Cómo lo interpreta el frontend:
 
 | `estado` | `ultimoPago.estado` | Pantalla |
 |---|---|---|
@@ -419,7 +436,7 @@ Se usa la API REST directamente, sin el SDK: son cuatro operaciones (crear, `com
 
 | Parámetro | Valor |
 |---|---|
-| `buyOrder` | `"R" + pagoId + "-" +` primeros 8 caracteres de `reservaId` (máx. 26, único por intento y no adivinable) |
+| `buyOrder` | `"R" + pagoId + "-" +` primeros 8 caracteres de `reservaId` en mayúsculas (máx. 26, único por intento y no adivinable) |
 | `sessionId` | `reservaId` |
 | `amount` | `monto` |
 | `returnUrl` | `{BACKEND_URL}/api/pagos/webpay/retorno` |
@@ -663,7 +680,7 @@ reserva(id UUID PK, servicio_id FK, inicio TIMESTAMPTZ, fin TIMESTAMPTZ,
         cliente_nombre, cliente_email, cliente_telefono, monto, estado,
         creada_en TIMESTAMPTZ, expira_en TIMESTAMPTZ, version)             -- índice (inicio), (estado, expira_en)
 pago(id PK, reserva_id FK, metodo, monto, estado, token, transaccion_id,
-     codigo_autorizacion, buy_order, reembolso, creado_en, actualizado_en, version)  -- índice (token), (reserva_id)
+     codigo_autorizacion, buy_order, reembolso, motivo, creado_en, actualizado_en, version)  -- índice (token), (reserva_id)
 usuario_admin(id PK, email UNIQUE, nombre, password_hash, rol)
 ```
 
