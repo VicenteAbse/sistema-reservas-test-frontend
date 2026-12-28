@@ -1,6 +1,6 @@
 # Contrato de la API: Sistema de reservas con pago anticipado
 
-**Versión:** 1.0 · **Consumidor:** frontend Angular (este repositorio) · **Proveedor:** backend Spring Boot 3 (por construir)
+**Versión:** 1.1 · **Consumidor:** frontend Angular (este repositorio) · **Proveedor:** backend Spring Boot 4 con Java 21 (por construir)
 
 Este documento es la fuente de verdad del contrato. El frontend lo implementa en `src/app/core/services/http/`
 y lo simula en `src/app/core/services/mock/`. El mock (`MockDatabase`) aplica las mismas reglas de negocio,
@@ -30,20 +30,21 @@ Configuración Jackson sugerida:
 ```yaml
 spring:
   jackson:
-    time-zone: America/Santiago
-    serialization:
-      write-dates-as-timestamps: false
+    time-zone: America/Santiago         # Jackson 3 ya escribe las fechas como texto ISO-8601
   data:
     web:
       pageable:
         one-indexed-parameters: false   # page=0 es la primera página
-  # Spring Boot 3.3+: serializa Page<T> como PagedModel { content, page }
+  # Serializa Page<T> como PagedModel { content, page }
   # @EnableSpringDataWebSupport(pageSerializationMode = VIA_DTO)
 ```
 
+Spring Boot 4 usa **Jackson 3** (paquete `tools.jackson`). Los `LocalTime` se escriben por defecto con segundos
+(`"10:00:00"`): hay que anotarlos con `@JsonFormat(pattern = "HH:mm")` para cumplir el formato de la tabla.
+
 ### 1.1 Errores: `ProblemDetail` (RFC 9457)
 
-Todas las respuestas de error usan `application/problem+json` (nativo en Spring Boot 3 con
+Todas las respuestas de error usan `application/problem+json` (nativo en Spring Boot con
 `spring.mvc.problemdetails.enabled=true` y un `@RestControllerAdvice`). Se agregan dos propiedades propias:
 
 - `codigo`: código de negocio estable que el frontend usa para decidir qué hacer.
@@ -90,6 +91,7 @@ En los 5xx el frontend **ignora** `detail` y muestra un mensaje genérico (no ex
 | `RESERVA_NO_PAGABLE` | 409 | Se intenta pagar una reserva confirmada o cancelada |
 | `BLOQUE_SUPERPUESTO` | 409 | Un bloque horario choca con otro del mismo día |
 | `BLOQUE_CON_RESERVAS` | 409 | Se intenta borrar un bloque que contiene reservas vigentes |
+| `DEMASIADOS_INTENTOS` | 429 | Se superó el límite de intentos de login (5.1) |
 | `ERROR_PASARELA` | 502 | Transbank / Mercado Pago fallan al crear la transacción |
 | `ERROR_INTERNO` | 500 | Cualquier otro error |
 
@@ -123,6 +125,7 @@ stateDiagram-v2
     [*] --> PENDIENTE_PAGO: POST /reservas
     PENDIENTE_PAGO --> CONFIRMADA: pago APROBADO
     PENDIENTE_PAGO --> PAGO_RECHAZADO: pago RECHAZADO
+    PAGO_RECHAZADO --> CONFIRMADA: pago APROBADO (2.4)
     PAGO_RECHAZADO --> PENDIENTE_PAGO: POST /reservas/{id}/pagos (reintento)
     PENDIENTE_PAGO --> EXPIRADA: now > expiraEn
     PAGO_RECHAZADO --> EXPIRADA: now > expiraEn
@@ -135,15 +138,11 @@ stateDiagram-v2
 - **Finales:** `CONFIRMADA`, `EXPIRADA`, `CANCELADA`.
 - Si el cliente **anula** el pago en la pasarela (Webpay `TBK_TOKEN`), el pago queda `ANULADO` y la reserva
   **sigue** en `PENDIENTE_PAGO` (puede reintentar).
-- Si llega un pago aprobado para una reserva ya `EXPIRADA`: marcar el pago `ANULADO` y **reversar/reembolsar**
-  en la pasarela (Webpay `refund`, Mercado Pago `refunds`). La reserva sigue `EXPIRADA`.
-
-- Si llega un pago aprobado para un pago ya `ANULADO` por un reintento (el cliente volvió atrás, inició otro y el
-  primero se aprobó igual): si la reserva sigue pagable, se acepta (`APROBADO`, reserva `CONFIRMADA`) y se anula el
-  otro pago pendiente; si ya estaba `CONFIRMADA` por otro pago, se **reembolsa** para no cobrar dos veces.
+- Si la pasarela aprueba un pago fuera de plazo o ya reemplazado por otro, se aplica la sección 2.4.
 
 Estados del pago: `PENDIENTE` (creado, esperando la pasarela) → `APROBADO` | `RECHAZADO` | `ANULADO`.
-Al iniciar un pago nuevo, cualquier pago `PENDIENTE` anterior de la misma reserva pasa a `ANULADO`.
+Al iniciar un pago nuevo, cualquier pago `PENDIENTE` anterior de la misma reserva pasa a `ANULADO`. `RECHAZADO` y `ANULADO` no son
+definitivos: la pasarela puede aprobar después ese mismo pago (2.4).
 
 ### 2.3 Reglas de negocio
 
@@ -157,8 +156,48 @@ Al iniciar un pago nuevo, cualquier pago `PENDIENTE` anterior de la misma reserv
 | Slot válido | `inicio + duracionServicio <= finBloque` y sin superposición con reservas que ocupan |
 | Anticipación mínima | El slot debe empezar al menos **60 min** después de `now` |
 | Ventana de reserva | Hasta **60 días** hacia adelante |
-| Concurrencia | Crear la reserva debe ser atómico (ej. `SELECT … FOR UPDATE` sobre el día, o una restricción de exclusión en PostgreSQL con `tstzrange`). Si dos clientes toman el mismo slot, uno recibe 409 `HORARIO_NO_DISPONIBLE` |
+| Concurrencia | Lo garantiza la base de datos con una restricción de exclusión **obligatoria** (sección 6). Si dos clientes toman el mismo slot, uno recibe 409 `HORARIO_NO_DISPONIBLE` |
 | Monto | Se copia de `Servicio.precio` al crear la reserva (cambios de precio posteriores no la afectan) |
+
+### 2.4 Pagos aprobados tarde
+
+Un pago puede aprobarse cuando su reserva ya venció, o cuando el cliente ya inició otro intento. No es un caso raro:
+el formulario de Webpay permanece abierto hasta 10 minutos en integración (4 en producción), y en Mercado Pago el
+cliente puede probar otra tarjeta en el mismo checkout después de un rechazo.
+
+Regla única para ambas pasarelas, al recibir una **aprobación** de un pago que no está `APROBADO`
+(esté `PENDIENTE`, `RECHAZADO` o `ANULADO`):
+
+| Reserva | Acción |
+|---|---|
+| Pagable y `now < expiraEn` | Se acepta: pago `APROBADO`, reserva `CONFIRMADA`. Otros pagos `PENDIENTE` de la reserva pasan a `ANULADO` |
+| `EXPIRADA`, `CANCELADA`, o ya `CONFIRMADA` por otro pago | **Se reembolsa** el total (Webpay `refund`, Mercado Pago `refunds`). El pago queda `ANULADO` y la reserva no cambia |
+
+- Procesar el resultado con la fila de la reserva bloqueada (`SELECT … FOR UPDATE`), para que dos avisos simultáneos
+  no se pisen.
+- Guardar el avance en `pago.reembolso` (`PENDIENTE` → `REALIZADO` | `FALLIDO`; `null` si no aplica). Es interno: no se
+  expone en la API. Si ya tiene valor, un aviso repetido no vuelve a reembolsar.
+- Un reembolso `FALLIDO` se registra en el log con nivel de error para revisarlo a mano.
+- Un aviso de **rechazo** solo cambia un pago `PENDIENTE`: nunca revierte uno `APROBADO` ni toca uno `ANULADO`.
+
+### 2.5 Reglas de la demo pública
+
+Las credenciales de administración son públicas, así que cualquier visitante ve y modifica los datos. Con
+`app.demo=true` (activo en el despliegue público):
+
+- **Datos personales enmascarados** en `/api/admin/reservas` y `/api/admin/pagos`, siempre en el backend:
+
+  | Campo | Original | Respuesta |
+  |---|---|---|
+  | `cliente.nombre`, `clienteNombre` | `Ana Pérez` | `Ana P.` |
+  | `cliente.email` | `ana.perez@correo.cl` | `a***@correo.cl` |
+  | `cliente.telefono` | `+56987654321` | `+56*****4321` |
+
+  La respuesta de `POST /api/reservas` no se enmascara: la recibe quien ingresó los datos. El mock tampoco enmascara,
+  porque sus datos no salen del navegador.
+- **Reinicio nocturno** (`@Scheduled`, 04:00 `America/Santiago`): borra reservas y pagos, y restaura los servicios, el
+  usuario admin y los bloques de los próximos 60 días (sección 7). Sin esto, el calendario quedaría vacío a los dos meses.
+  Conserva las reservas aún pagables y las que tengan un reembolso `PENDIENTE` o `FALLIDO`.
 
 ---
 
@@ -299,6 +338,7 @@ El frontend hace `window.location.assign(url)`. En sandbox, usar `sandbox_init_p
 | Error | Caso |
 |---|---|
 | 404 `NO_ENCONTRADO` | La reserva no existe |
+| 400 `VALIDACION` | Falta `metodo`, o ese medio de pago todavía no está disponible |
 | 409 `RESERVA_EXPIRADA` | `now > expiraEn` (marcarla `EXPIRADA` antes de responder) |
 | 409 `RESERVA_NO_PAGABLE` | Está `CONFIRMADA` o `CANCELADA` |
 | 502 `ERROR_PASARELA` | La pasarela falló. El frontend lleva al cliente a la página de resultado, donde puede reintentar |
@@ -371,13 +411,15 @@ sequenceDiagram
     F->>B: GET /api/reservas/{id}/estado (polling si PENDIENTE)
 ```
 
-### 4.2 Webpay Plus (Transbank, SDK `cl.transbank:transbank-sdk-java`)
+### 4.2 Webpay Plus (Transbank, API REST v1.2)
 
-**Crear** (en 3.6): `WebpayPlus.Transaction.create(buyOrder, sessionId, amount, returnUrl)`
+Se usa la API REST directamente, sin el SDK: son cuatro operaciones (crear, `commit`, `status` y `refund`).
+
+**Crear** (en 3.6):
 
 | Parámetro | Valor |
 |---|---|
-| `buyOrder` | `"R" + pagoId` (máx. 26 caracteres, único por intento) |
+| `buyOrder` | `"R" + pagoId + "-" +` primeros 8 caracteres de `reservaId` (máx. 26, único por intento y no adivinable) |
 | `sessionId` | `reservaId` |
 | `amount` | `monto` |
 | `returnUrl` | `{BACKEND_URL}/api/pagos/webpay/retorno` |
@@ -389,17 +431,27 @@ Responde `token` + `url`, que se devuelven tal cual en `IniciarPagoResponse`. Gu
 
 | Parámetros recibidos | Significado | Acción |
 |---|---|---|
-| `token_ws` | Flujo normal | `commit(token_ws)`. `responseCode == 0` y `status == AUTHORIZED` → pago `APROBADO` (guardar `authorizationCode` en `codigoAutorizacion`) y reserva `CONFIRMADA`. Otro valor → pago `RECHAZADO`, reserva `PAGO_RECHAZADO` |
+| `token_ws` | Flujo normal | `commit(token_ws)`, **aunque el pago esté `ANULADO` o la reserva `EXPIRADA`**. `responseCode == 0` y `status == AUTHORIZED` → guardar `authorizationCode` en `codigoAutorizacion` y aplicar 2.4 (en el caso normal: pago `APROBADO`, reserva `CONFIRMADA`). Otro valor → si el pago estaba `PENDIENTE`, pago `RECHAZADO` y reserva `PAGO_RECHAZADO`; si no, sin cambios |
 | `TBK_TOKEN`, `TBK_ORDEN_COMPRA`, `TBK_ID_SESION` | El cliente anuló en el formulario | Pago `ANULADO`; la reserva sigue pagable. **No** hacer commit |
 | `TBK_ORDEN_COMPRA`, `TBK_ID_SESION` (sin token) | Timeout en el formulario | Pago `ANULADO` |
 | `token_ws` + `TBK_TOKEN` | Error en el formulario de pago | Pago `RECHAZADO` |
 
 Siempre se responde con **302** a `{FRONTEND_URL}/pago/resultado/{reservaId}` (el `reservaId` se obtiene del
-pago, por `token` o por `buyOrder`). El commit debe ser **idempotente**: si el pago ya no está `PENDIENTE`,
-solo se redirige.
+pago, por `token` o por `buyOrder`). Si no se encuentra el pago, 302 a `{FRONTEND_URL}`.
 
-Ambiente de integración: credenciales públicas de prueba de Webpay Plus (`IntegrationCommerceCodes.WEBPAY_PLUS`,
-`IntegrationApiKeys.WEBPAY`).
+El retorno debe ser **idempotente**: si el pago ya está `APROBADO` o `RECHAZADO`, o ya tiene `reembolso`, solo se redirige.
+Los casos sin commit de la tabla solo modifican un pago `PENDIENTE`.
+
+No se puede omitir el `commit` esperando que Webpay reverse solo: la API REST eliminó esa reversa y deja el control
+de la transacción al comercio. Si el `commit` falla por red, consultar `status(token)` (disponible por 7 días) antes
+de decidir.
+
+Si tampoco se puede consultar el estado, el pago queda `PENDIENTE` y se registra en el log: no se supone un rechazo.
+
+Al anular, en integración Webpay vuelve con un **POST desde su dominio**: esta ruta debe quedar fuera de CORS, o el
+navegador recibe un 403.
+
+Ambiente de integración: `https://webpay3gint.transbank.cl`, con las credenciales públicas de prueba que documenta Transbank.
 
 ### 4.3 Mercado Pago Checkout Pro (SDK `com.mercadopago:sdk-java`)
 
@@ -431,7 +483,7 @@ Ambiente de integración: credenciales públicas de prueba de Webpay Plus (`Inte
 
 | `payment.status` | Pago | Reserva |
 |---|---|---|
-| `approved` | `APROBADO` (`transaccionId` = payment id, `codigoAutorizacion` = `authorization_code`) | `CONFIRMADA` |
+| `approved` | `APROBADO` (`transaccionId` = payment id, `codigoAutorizacion` = `authorization_code`) | `CONFIRMADA`. Si llega tarde o el pago no está `PENDIENTE`, aplicar 2.4 |
 | `in_process`, `pending` | `PENDIENTE` | sin cambio (el frontend hace polling) |
 | `rejected`, `cancelled` | `RECHAZADO` | `PAGO_RECHAZADO` |
 | sin `payment_id` (volvió sin pagar) | `ANULADO` | sin cambio |
@@ -440,6 +492,7 @@ Luego, 302 a la página de resultado.
 
 **`POST /api/pagos/mercadopago/webhook`**: notificación `{"type": "payment", "data": {"id": "…"}}`.
 Validar la firma `x-signature` con el secreto del webhook, consultar el pago y aplicar la misma tabla.
+Un mismo `external_reference` puede recibir un `rejected` y luego un `approved` (otra tarjeta): el segundo se acepta según 2.4.
 Responder **200** rápido (idempotente). Así se resuelven los pagos `pending` que se aprueban después,
 y por eso el frontend hace polling.
 
@@ -447,7 +500,7 @@ y por eso el frontend hace polling.
 
 ## 5. Endpoints de administración
 
-Todos requieren `Authorization: Bearer <JWT>`. Sin token o con uno inválido o expirado → **401** (el frontend
+Todos, salvo el login (5.1), requieren `Authorization: Bearer <JWT>`. Sin token o con uno inválido o expirado → **401** (el frontend
 cierra la sesión y redirige al login). El frontend envía el token **solo** a `/api/admin/**`: los endpoints públicos
 no deben exigirlo ni responder 401.
 
@@ -470,6 +523,9 @@ no deben exigirlo ni responder 401.
 
 - JWT HS256, claims `sub` (email), `rol`, `exp`. Duración sugerida: 8 h.
 - **401** `CREDENCIALES_INVALIDAS`, detail `"Correo o contraseña incorrectos."`.
+- **Límite de intentos:** 5 fallidos por IP en 15 minutos. Después, **429** `DEMASIADOS_INTENTOS`, detail
+  `"Demasiados intentos. Espera unos minutos e inténtalo de nuevo."`. Detrás del proxy, la IP sale de
+  `X-Forwarded-For`, confiando solo en el proxy propio.
 - Contraseñas con BCrypt. **Seed demo:** usuario `admin@demo.cl` / `demo1234` (el frontend lo muestra en modo demo).
 
 ### 5.2 `GET /api/admin/reservas`
@@ -479,6 +535,8 @@ no deben exigirlo ni responder 401.
 | `desde`, `hasta` | `LocalDate` opcional | Filtra por la **fecha local de la cita** (`inicio`), inclusive |
 | `estado` | `EstadoReserva` opcional | |
 | `page`, `size` | int | Default `0`, `10`. `size` máx. 100 |
+
+En la demo pública, los datos del cliente van enmascarados (2.5).
 
 Orden: `inicio` descendente. Los parámetros vacíos **no se envían**.
 
@@ -605,13 +663,21 @@ reserva(id UUID PK, servicio_id FK, inicio TIMESTAMPTZ, fin TIMESTAMPTZ,
         cliente_nombre, cliente_email, cliente_telefono, monto, estado,
         creada_en TIMESTAMPTZ, expira_en TIMESTAMPTZ, version)             -- índice (inicio), (estado, expira_en)
 pago(id PK, reserva_id FK, metodo, monto, estado, token, transaccion_id,
-     codigo_autorizacion, buy_order, creado_en, actualizado_en, version)   -- índice (token), (reserva_id)
+     codigo_autorizacion, buy_order, reembolso, creado_en, actualizado_en, version)  -- índice (token), (reserva_id)
 usuario_admin(id PK, email UNIQUE, nombre, password_hash, rol)
 ```
 
-Opcional (PostgreSQL): evitar superposiciones a nivel de base de datos con
-`EXCLUDE USING gist (tstzrange(inicio, fin) WITH &&) WHERE (estado IN ('CONFIRMADA','PENDIENTE_PAGO','PAGO_RECHAZADO'))`,
-teniendo presente que las pagables expiradas deben marcarse `EXPIRADA` antes de insertar.
+**Obligatorio:** la base de datos impide las reservas superpuestas (migración de Flyway):
+
+```sql
+ALTER TABLE reserva ADD CONSTRAINT reserva_sin_superposicion
+  EXCLUDE USING gist (tstzrange(inicio, fin) WITH &&)
+  WHERE (estado IN ('CONFIRMADA', 'PENDIENTE_PAGO', 'PAGO_RECHAZADO'));
+```
+
+- Antes de insertar, en la misma transacción, marcar `EXPIRADA` las reservas pagables vencidas que se superpongan: la
+  restricción no conoce la hora actual.
+- La violación de esta restricción se traduce a **409** `HORARIO_NO_DISPONIBLE`, no a 500.
 
 ---
 
@@ -621,7 +687,8 @@ Para que la demo con backend real se vea igual que la de mocks (`src/app/core/se
 
 - 6 servicios (uno inactivo): descontracturante 60′ $32.990 · relajación 45′ $24.990 · piedras calientes 90′
   $45.990 · limpieza facial 60′ $29.990 · reflexología 30′ $18.990 · drenaje linfático 60′ $34.990 (inactivo).
-- Bloques: lunes a viernes 10:00–14:00 y 15:00–19:00; sábados 10:00–14:00; próximos 60 días.
+- Bloques: lunes a viernes 10:00–14:00 y 15:00–19:00; sábados 10:00–14:00; próximos 60 días
+  (el reinicio nocturno los regenera, ver 2.5).
 - Usuario admin `admin@demo.cl` / `demo1234`.
 
 ---

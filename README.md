@@ -156,7 +156,7 @@ docs/api-contract.md         # Contrato para el backend Spring Boot
 
 ## Próximos pasos
 
-- Backend en **Spring Boot 3** según [`docs/api-contract.md`](docs/api-contract.md): JPA + PostgreSQL,
+- Backend en **Spring Boot 4** según [`docs/api-contract.md`](docs/api-contract.md): JPA + PostgreSQL,
   Spring Security con JWT, SDKs de Transbank y Mercado Pago, job de expiración y webhooks.
 - Correo de confirmación al cliente.
 - Cancelación y reprogramación de reservas desde el panel, con reembolso.
