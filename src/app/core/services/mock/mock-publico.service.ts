@@ -21,7 +21,7 @@ import { ServiciosApi } from '../servicios.api';
 import { fallar, MockBackend } from './mock-backend';
 import { MockDatabase } from './mock-database';
 import { CREDENCIALES_DEMO, REGLAS_MOCK } from './mock-state';
-import { hexAleatorio, uuid } from './mock-utils';
+import { hexAleatorio, uuid, referenciaPago } from './mock-utils';
 
 @Injectable()
 export class MockServiciosApi extends ServiciosApi {
@@ -99,11 +99,7 @@ export class MockReservasApi extends ReservasApi {
         monto: reserva.monto,
         expiraEn: reserva.expiraEn,
         ultimoPago: ultimo
-          ? {
-              metodo: ultimo.metodo,
-              estado: ultimo.estado,
-              referencia: `R${ultimo.id}-${reserva.id.slice(0, 8).toUpperCase()}`,
-            }
+          ? { metodo: ultimo.metodo, estado: ultimo.estado, referencia: ultimo.referencia }
           : null,
       };
     }, { sinAviso: true });
@@ -129,6 +125,7 @@ export class MockPagosApi extends PagosApi {
       for (const previo of this.db.pagosDe(reservaId)) {
         if (previo.estado === 'PENDIENTE') {
           previo.estado = 'ANULADO';
+          previo.motivo = 'Reemplazado por otro intento de pago';
           previo.resolverEn = null;
           previo.actualizadoEn = ahora;
         }
@@ -142,6 +139,8 @@ export class MockPagosApi extends PagosApi {
         metodo,
         monto: reserva.monto,
         estado: 'PENDIENTE',
+        referencia: referenciaPago(pagoId, reservaId),
+        motivo: null,
         transaccionId: token,
         codigoAutorizacion: null,
         creadoEn: ahora,

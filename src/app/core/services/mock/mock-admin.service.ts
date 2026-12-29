@@ -4,6 +4,7 @@ import {
   BloqueHorario,
   CrearBloqueRequest,
   CrearBloquesLoteRequest,
+  Feriado,
   FiltroPagos,
   FiltroReservas,
   Pago,
@@ -15,6 +16,7 @@ import {
 } from '../../models';
 import { diaSemanaIso, fechaEnSantiago, instanteSantiago, rangoFechas } from '../../utils/fechas';
 import { AdminHorariosApi, AdminPagosApi, AdminReservasApi, AdminServiciosApi } from '../admin.api';
+import { esFeriado, FERIADOS } from './feriados';
 import { fallar, MockBackend } from './mock-backend';
 import { MockDatabase } from './mock-database';
 import { seSuperponen } from './mock-utils';
@@ -122,6 +124,10 @@ export class MockAdminHorariosApi extends AdminHorariosApi {
     );
   }
 
+  listarFeriados(desde: string, hasta: string): Observable<Feriado[]> {
+    return this.backend.responder(() => FERIADOS.filter((f) => enRango(f.fecha, desde, hasta)));
+  }
+
   crear(request: CrearBloqueRequest): Observable<BloqueHorario> {
     return this.backend.responder(() => {
       validarHoras(request.horaInicio, request.horaFin);
@@ -143,14 +149,18 @@ export class MockAdminHorariosApi extends AdminHorariosApi {
       const creados: BloqueHorario[] = [];
       for (const fecha of rangoFechas(request.desde, request.hasta)) {
         const candidato = { fecha, horaInicio: request.horaInicio, horaFin: request.horaFin };
-        if (request.diasSemana.includes(diaSemanaIso(fecha)) && !this.superpuesto(candidato)) {
+        if (request.diasSemana.includes(diaSemanaIso(fecha)) && !esFeriado(fecha) && !this.superpuesto(candidato)) {
           const bloque = { id: this.db.siguienteId('bloque'), ...candidato };
           this.db.datos.bloques.push(bloque);
           creados.push(bloque);
         }
       }
       if (creados.length === 0) {
-        fallar(409, 'BLOQUE_SUPERPUESTO', 'No se creó ningún bloque: todos los días elegidos ya tienen ese horario ocupado.');
+        fallar(
+          409,
+          'BLOQUE_SUPERPUESTO',
+          'No se creó ningún bloque: los días elegidos no están en el rango, son feriados o ya tienen ese horario ocupado.',
+        );
       }
       return creados;
     });

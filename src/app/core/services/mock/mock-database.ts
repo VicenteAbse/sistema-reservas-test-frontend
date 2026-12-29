@@ -57,6 +57,7 @@ export class MockDatabase {
           reserva.estado = 'CONFIRMADA';
         } else {
           pago.estado = 'ANULADO';
+          pago.motivo = 'La reserva ya no admitía el pago';
         }
       }
     }
@@ -66,6 +67,7 @@ export class MockDatabase {
         for (const pago of this.pagosDe(reserva.id)) {
           if (pago.estado === 'PENDIENTE') {
             pago.estado = 'ANULADO';
+            pago.motivo = 'Venció el plazo para pagar';
             pago.resolverEn = null;
             pago.actualizadoEn = ahoraIso(ahora);
           }

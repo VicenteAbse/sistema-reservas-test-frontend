@@ -32,3 +32,8 @@ export function seSuperponen(
   const ms = (v: string | number) => (typeof v === 'number' ? v : new Date(v).getTime());
   return ms(aInicio) < ms(bFin) && ms(bInicio) < ms(aFin);
 }
+
+/** "Código de pago" que ve el cliente: el mismo formato que usa el backend como orden de compra. */
+export function referenciaPago(pagoId: number, reservaId: string): string {
+  return `R${pagoId}-${reservaId.slice(0, 8).toUpperCase()}`;
+}

@@ -5,6 +5,7 @@ import {
   BloqueHorario,
   CrearBloqueRequest,
   CrearBloquesLoteRequest,
+  Feriado,
   FiltroPagos,
   FiltroReservas,
   Pago,
@@ -67,6 +68,10 @@ export class HttpAdminHorariosApi extends AdminHorariosApi {
     return this.http.get<BloqueHorario[]>(`${this.base}/admin/horarios`, {
       params: params({ desde, hasta }),
     });
+  }
+
+  listarFeriados(desde: string, hasta: string): Observable<Feriado[]> {
+    return this.http.get<Feriado[]>(`${this.base}/admin/feriados`, { params: params({ desde, hasta }) });
   }
 
   crear(request: CrearBloqueRequest): Observable<BloqueHorario> {

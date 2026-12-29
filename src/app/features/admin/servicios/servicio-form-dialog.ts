@@ -65,7 +65,7 @@ import { AdminServiciosApi } from '../../../core/services/admin.api';
   styles: `
     .campos { display: flex; flex-direction: column; gap: 4px; min-width: min(480px, 80vw); }
     .fila { display: flex; gap: 12px; flex-wrap: wrap; mat-form-field { flex: 1; min-width: 160px; } }
-    .error { padding: 10px 12px; border-radius: 8px; background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
+    .error { padding: 10px 12px; border-radius: 8px; background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); white-space: pre-line; }
   `,
 })
 export class ServicioFormDialog {

@@ -73,12 +73,14 @@ export class MockPasarelaService {
           break;
         case 'RECHAZAR':
           pago.estado = 'RECHAZADO';
+          pago.motivo = 'Rechazado en la pasarela simulada';
           pago.transaccionId ??= String(1320000000 + Math.floor(Math.random() * 99999999));
           reserva.estado = 'PAGO_RECHAZADO';
           break;
         case 'ANULAR':
           // Webpay: el cliente presionó "Anular" (el backend recibe TBK_TOKEN). La reserva sigue pagable.
           pago.estado = 'ANULADO';
+          pago.motivo = 'El cliente anuló en la pasarela simulada';
           break;
         case 'PENDIENTE':
           // Ej. Mercado Pago "in_process": se aprueba solo unos segundos después (ver MockDatabase).

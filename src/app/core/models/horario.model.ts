@@ -15,6 +15,13 @@ export interface BloqueHorario {
   horaFin: string;
 }
 
+/** Feriado nacional: sin atención por defecto, salvo que se agregue un bloque a mano. */
+export interface Feriado {
+  /** Fecha local "yyyy-MM-dd". */
+  fecha: string;
+  nombre: string;
+}
+
 /** Body de POST /admin/horarios. */
 export type CrearBloqueRequest = Omit<BloqueHorario, 'id'>;
 

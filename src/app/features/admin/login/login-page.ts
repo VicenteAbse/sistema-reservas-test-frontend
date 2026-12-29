@@ -82,7 +82,7 @@ import { emailEstricto } from '../../../shared/validators/validadores';
       display: grid;
       place-items: center;
       padding: 16px;
-      background: linear-gradient(160deg, var(--mat-sys-primary-container), var(--mat-sys-surface) 70%);
+      background: linear-gradient(160deg, var(--mat-sys-secondary-container), var(--mat-sys-surface) 70%);
     }
     .tarjeta {
       width: 100%;
@@ -148,7 +148,8 @@ export class LoginPage {
       },
       error: (err: unknown) => {
         const e = aApiError(err);
-        this.error.set(e.status === 401 ? 'Correo o contraseña incorrectos.' : e.mensaje);
+        // Los globales (sin conexión, demasiados intentos) ya se avisaron con un snackbar.
+        if (!e.esGlobal) this.error.set(e.status === 401 ? 'Correo o contraseña incorrectos.' : e.mensaje);
         this.cargando.set(false);
       },
     });

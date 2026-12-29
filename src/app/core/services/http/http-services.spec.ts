@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { provideTestEnv } from '../../../../testing/test-env';
 import { provideDataServices } from '../../api/provide-data-services';
-import { AdminPagosApi, AdminReservasApi, AdminServiciosApi } from '../admin.api';
+import { AdminHorariosApi, AdminPagosApi, AdminReservasApi, AdminServiciosApi } from '../admin.api';
 import { DisponibilidadApi } from '../disponibilidad.api';
 import { PagosApi } from '../pagos.api';
 import { ReservasApi } from '../reservas.api';
@@ -64,6 +64,11 @@ describe('Servicios HTTP', () => {
     api.horariosDisponibles(3, '2026-12-02').subscribe();
     http.expectOne(`${API}/servicios/3/disponibilidad/dias?desde=2026-12-01&hasta=2026-12-31`).flush([]);
     http.expectOne(`${API}/servicios/3/disponibilidad?fecha=2026-12-02`).flush([]);
+  });
+
+  it('GET /admin/feriados con rango', () => {
+    TestBed.inject(AdminHorariosApi).listarFeriados('2026-12-28', '2027-01-03').subscribe();
+    http.expectOne(`${API}/admin/feriados?desde=2026-12-28&hasta=2027-01-03`).flush([]);
   });
 
   it('GET /admin/reservas omite filtros vacíos', () => {

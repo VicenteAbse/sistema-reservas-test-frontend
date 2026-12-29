@@ -79,6 +79,21 @@ describe('Backend simulado: administración', () => {
     expect(lote.map((b) => b.fecha)).toEqual(['2026-12-13', '2026-12-20']);
   });
 
+  it('horarios: los feriados parten sin atención, el lote los omite y se pueden abrir a mano', async () => {
+    const api = TestBed.inject(AdminHorariosApi);
+    const feriados = await firstValueFrom(api.listarFeriados('2026-12-07', '2026-12-13'));
+    expect(feriados).toEqual([{ fecha: '2026-12-08', nombre: 'Inmaculada Concepción' }]);
+    expect(await firstValueFrom(api.listar('2026-12-08', '2026-12-08'))).toEqual([]);
+
+    const lote = await firstValueFrom(
+      api.crearLote({ desde: '2026-12-07', hasta: '2026-12-09', diasSemana: [1, 2, 3], horaInicio: '20:00', horaFin: '21:00' }),
+    );
+    expect(lote.map((b) => b.fecha)).toEqual(['2026-12-07', '2026-12-09']);
+
+    const abierto = await firstValueFrom(api.crear({ fecha: '2026-12-08', horaInicio: '10:00', horaFin: '13:00' }));
+    expect(abierto.fecha).toBe('2026-12-08');
+  });
+
   it('no permite eliminar un bloque con reservas vigentes', async () => {
     const api = TestBed.inject(AdminHorariosApi);
     const reservas = await firstValueFrom(TestBed.inject(AdminReservasApi).listar({ page: 0, size: 500, estado: 'CONFIRMADA' }));

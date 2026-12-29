@@ -4,8 +4,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { filter, switchMap } from 'rxjs';
-import { BloqueHorario } from '../../../core/models';
+import { filter, forkJoin, switchMap } from 'rxjs';
+import { BloqueHorario, Feriado } from '../../../core/models';
 import { NotificationService } from '../../../core/notification/notification.service';
 import { AdminHorariosApi } from '../../../core/services/admin.api';
 import { diaSemanaIso, hoyEnSantiago, rangoFechas, sumarDias } from '../../../core/utils/fechas';
@@ -52,6 +52,9 @@ function lunesDe(fecha: string): string {
                 <mat-icon>add</mat-icon>
               </button>
             </header>
+            @if (dia.feriado) {
+              <p class="feriado">Feriado: {{ dia.feriado }}</p>
+            }
             @for (b of dia.bloques; track b.id) {
               <div class="bloque">
                 <span>{{ b.horaInicio }} – {{ b.horaFin }}</span>
@@ -68,6 +71,7 @@ function lunesDe(fecha: string): string {
     </div>
     <p class="secundario">
       Los clientes ven horarios cada 30 minutos dentro de estos bloques, según la duración de cada servicio.
+      Los feriados no tienen atención, salvo que agregues un bloque ese día.
     </p>
   `,
   styles: `
@@ -99,6 +103,14 @@ function lunesDe(fecha: string): string {
       white-space: nowrap;
     }
     .cerrado { color: var(--mat-sys-outline); font: var(--mat-sys-body-small); margin: 8px 0 0; }
+    .feriado {
+      margin: 4px 0 0;
+      padding: 4px 8px;
+      border-radius: 8px;
+      font: var(--mat-sys-body-small);
+      background: var(--mat-sys-tertiary-container);
+      color: var(--mat-sys-on-tertiary-container);
+    }
     @media (max-width: 600px) { .semana { grid-template-columns: 1fr; } .dia { min-height: auto; } }
   `,
 })
@@ -111,10 +123,12 @@ export class AdminHorariosPage implements OnInit {
   protected readonly lunes = signal(lunesDe(this.hoy));
   protected readonly domingo = computed(() => sumarDias(this.lunes(), 6));
   protected readonly bloques = signal<BloqueHorario[]>([]);
+  protected readonly feriados = signal<Feriado[]>([]);
   protected readonly cargando = signal(false);
   protected readonly dias = computed(() =>
     rangoFechas(this.lunes(), this.domingo()).map((fecha) => ({
       fecha,
+      feriado: this.feriados().find((f) => f.fecha === fecha)?.nombre,
       bloques: this.bloques().filter((b) => b.fecha === fecha),
     })),
   );
@@ -174,9 +188,13 @@ export class AdminHorariosPage implements OnInit {
 
   private cargar(): void {
     this.cargando.set(true);
-    this.api.listar(this.lunes(), this.domingo()).subscribe({
-      next: (bloques) => {
+    forkJoin({
+      bloques: this.api.listar(this.lunes(), this.domingo()),
+      feriados: this.api.listarFeriados(this.lunes(), this.domingo()),
+    }).subscribe({
+      next: ({ bloques, feriados }) => {
         this.bloques.set(bloques);
+        this.feriados.set(feriados);
         this.cargando.set(false);
       },
       error: () => this.cargando.set(false),

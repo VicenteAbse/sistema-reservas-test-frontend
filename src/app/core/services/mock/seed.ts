@@ -8,15 +8,16 @@ import {
   sumarDias,
   sumarMinutos,
 } from '../../utils/fechas';
+import { esFeriado } from './feriados';
 import { MockState, PagoMock, RESERVAS_DEMO, REGLAS_MOCK } from './mock-state';
-import { crearAleatorio, hexAleatorio } from './mock-utils';
+import { crearAleatorio, hexAleatorio, referenciaPago } from './mock-utils';
 
 function uuidDeterminista(aleatorio: () => number): string {
   const h = (n: number) => hexAleatorio(n, aleatorio);
   return `${h(8)}-${h(4)}-4${h(3)}-a${h(3)}-${h(12)}`;
 }
 
-export const VERSION_SEED = 3;
+export const VERSION_SEED = 5;
 
 const SERVICIOS: Servicio[] = [
   {
@@ -75,11 +76,12 @@ const NOMBRES = [
   'Fernanda Fuentes', 'Diego Araya', 'Isidora Castillo', 'Vicente Espinoza', 'Martina Reyes',
 ];
 
-/** Bloques de atención: L–V 10:00–14:00 y 15:00–19:00, sábado 10:00–14:00. */
+/** Bloques de atención: L–V 10:00–14:00 y 15:00–19:00, sábado 10:00–14:00; feriados sin atención. */
 function crearBloques(hoy: string): BloqueHorario[] {
   const bloques: BloqueHorario[] = [];
   let id = 1;
   for (const fecha of rangoFechas(sumarDias(hoy, -21), sumarDias(hoy, 60))) {
+    if (esFeriado(fecha)) continue;
     const dia = diaSemanaIso(fecha);
     if (dia <= 6) {
       bloques.push({ id: id++, fecha, horaInicio: '10:00', horaFin: '14:00' });
@@ -102,6 +104,14 @@ interface ReservaSeed {
   pagos: { metodo: MetodoPago; estado: EstadoPago }[];
 }
 
+function motivoDemo({ estado, metodo }: ReservaSeed['pagos'][number], reserva: EstadoReserva): string | null {
+  if (estado === 'RECHAZADO') {
+    return `${metodo === 'WEBPAY' ? 'Transbank -4' : 'Mercado Pago'}: rechazada por el emisor de la tarjeta`;
+  }
+  if (estado === 'ANULADO') return reserva === 'EXPIRADA' ? 'Venció el plazo para pagar' : 'La reserva fue cancelada';
+  return null;
+}
+
 /**
  * Genera el estado inicial del backend simulado relativo a `ahora`,
  * de modo que siempre haya citas pasadas, futuras y reservas en todos los estados.
@@ -116,7 +126,7 @@ export function crearSeed(ahora: Date = new Date()): MockState {
 
   // Próximo día hábil (lunes a viernes): ahí parten las reservas de ejemplo.
   let manana = sumarDias(hoy, 1);
-  while (diaSemanaIso(manana) > 5) manana = sumarDias(manana, 1);
+  while (diaSemanaIso(manana) > 5 || esFeriado(manana)) manana = sumarDias(manana, 1);
   const diasDemo = new Set([0, 1, 2, 3].map((d) => sumarDias(manana, d)));
 
   const semillas: ReservaSeed[] = [];
@@ -127,7 +137,7 @@ export function crearSeed(ahora: Date = new Date()): MockState {
   for (let offset = -20; offset <= 12; offset++) {
     const fecha = sumarDias(hoy, offset);
     const dia = diaSemanaIso(fecha);
-    if (dia === 7 || offset === 0 || diasDemo.has(fecha)) continue;
+    if (dia === 7 || offset === 0 || diasDemo.has(fecha) || esFeriado(fecha)) continue;
     const horas = dia === 6 ? horasManana : [...horasManana, ...horasTarde];
     const cantidad = offset < 0 ? 2 : 1;
     const usadas = new Set<string>();
@@ -229,12 +239,14 @@ export function crearSeed(ahora: Date = new Date()): MockState {
       const token = p.metodo === 'WEBPAY' ? '01ab' + hexAleatorio(60, aleatorio) : null;
       const finalizado = p.estado === 'APROBADO' || p.estado === 'RECHAZADO';
       pagos.push({
-        id: pagoId++,
+        id: pagoId,
         reservaId: s.id,
         clienteNombre: nombre,
         metodo: p.metodo,
         monto: s.servicio.precio,
         estado: p.estado,
+        referencia: referenciaPago(pagoId, s.id),
+        motivo: motivoDemo(p, s.estado),
         transaccionId: token ?? (finalizado ? String(1320000000 + Math.floor(aleatorio() * 99999999)) : null),
         codigoAutorizacion: p.estado === 'APROBADO' ? String(100000 + Math.floor(aleatorio() * 899999)) : null,
         creadoEn,
@@ -242,6 +254,7 @@ export function crearSeed(ahora: Date = new Date()): MockState {
         token,
         resolverEn: null,
       });
+      pagoId++;
     });
   }
 

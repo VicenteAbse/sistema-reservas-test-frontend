@@ -74,6 +74,7 @@ function horasValidas(group: AbstractControl): ValidationErrors | null {
                 {{ dia.corto }}
               </mat-checkbox>
             }
+            <p class="nota">Los feriados se omiten.</p>
           </fieldset>
         }
         <div class="fila">
@@ -102,8 +103,9 @@ function horasValidas(group: AbstractControl): ValidationErrors | null {
     .campos { display: flex; flex-direction: column; gap: 4px; min-width: min(420px, 80vw); }
     .fila { display: flex; gap: 12px; mat-form-field { flex: 1; } }
     fieldset { border: 1px solid var(--mat-sys-outline-variant); border-radius: 8px; margin: 0 0 16px; padding: 8px; }
+    .nota { margin: 0 4px; font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
     legend { padding: 0 4px; color: var(--mat-sys-on-surface-variant); }
-    .error { padding: 10px 12px; border-radius: 8px; background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); }
+    .error { padding: 10px 12px; border-radius: 8px; background: var(--mat-sys-error-container); color: var(--mat-sys-on-error-container); white-space: pre-line; }
     .error-campo { margin: -8px 0 0; color: var(--mat-sys-error); font: var(--mat-sys-body-small); }
   `,
 })

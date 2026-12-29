@@ -25,6 +25,10 @@ export interface Pago {
   metodo: MetodoPago;
   monto: number;
   estado: EstadoPago;
+  /** El "Código de pago" que ve el cliente en la página de resultado. */
+  referencia: string;
+  /** Por qué terminó rechazado o anulado. Null en los demás casos. */
+  motivo: string | null;
   /** Token de Webpay o id de pago de Mercado Pago. Null mientras no exista. */
   transaccionId: string | null;
   codigoAutorizacion: string | null;

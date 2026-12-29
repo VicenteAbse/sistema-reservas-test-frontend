@@ -1,6 +1,6 @@
 # Contrato de la API: Sistema de reservas con pago anticipado
 
-**Versión:** 1.2 · **Consumidor:** frontend Angular (este repositorio) · **Proveedor:** backend Spring Boot 4 con Java 21 (por construir)
+**Versión:** 1.4 · **Consumidor:** frontend Angular (este repositorio) · **Proveedor:** backend Spring Boot 4 con Java 21 (repositorio `sistema-reservas-test-backend`)
 
 Este documento es la fuente de verdad del contrato. El frontend lo implementa en `src/app/core/services/http/`
 y lo simula en `src/app/core/services/mock/`. El mock (`MockDatabase`) aplica las mismas reglas de negocio,
@@ -87,7 +87,7 @@ En los 5xx el frontend **ignora** `detail` y muestra un mensaje genérico (no ex
 |---|---|---|
 | `VALIDACION` | 400 | Bean Validation falla, o reglas como `horaInicio >= horaFin` |
 | `CREDENCIALES_INVALIDAS` | 401 | Login incorrecto |
-| — | 401 | JWT ausente, inválido o expirado en `/api/admin/**` (cuerpo opcional) |
+| — | 401 | JWT ausente, inválido o expirado en `/api/admin/**`. Sin `codigo`; `detail` `"Tu sesión expiró. Vuelve a ingresar."` |
 | `NO_ENCONTRADO` | 404 | Recurso inexistente (o servicio inactivo en endpoints públicos) |
 | `HORARIO_NO_DISPONIBLE` | 409 | Al crear la reserva, el horario ya no está libre |
 | `RESERVA_EXPIRADA` | 409 | Se intenta pagar una reserva expirada |
@@ -171,6 +171,7 @@ definitivos: la pasarela puede aprobar después ese mismo pago (2.4).
 | Granularidad de horarios | Cada **30 min** desde el inicio de cada bloque |
 | Slot válido | `inicio + duracionServicio <= finBloque` y sin superposición con reservas que ocupan |
 | Anticipación mínima | El slot debe empezar al menos **60 min** después de `now` |
+| Feriados | Sin atención por defecto: los bloques generados y los creados en lote los omiten. Un bloque agregado a mano ese día sí se ofrece |
 | Ventana de reserva | Hasta **60 días** hacia adelante |
 | Concurrencia | Lo garantiza la base de datos con una restricción de exclusión **obligatoria** (sección 6). Si dos clientes toman el mismo slot, uno recibe 409 `HORARIO_NO_DISPONIBLE` |
 | Monto | Se copia de `Servicio.precio` al crear la reserva (cambios de precio posteriores no la afectan) |
@@ -212,7 +213,7 @@ Las credenciales de administración son públicas, así que cualquier visitante 
   La respuesta de `POST /api/reservas` no se enmascara: la recibe quien ingresó los datos. El mock tampoco enmascara,
   porque sus datos no salen del navegador.
 - **Reinicio nocturno** (`@Scheduled`, 04:00 `America/Santiago`): borra reservas y pagos, y restaura los servicios, el
-  usuario admin y los bloques de los próximos 60 días (sección 7). Sin esto, el calendario quedaría vacío a los dos meses.
+  usuario admin, los bloques de los próximos 60 días y las reservas de ejemplo (sección 7). Sin esto, el calendario quedaría vacío a los dos meses.
   Conserva las reservas aún pagables y las que tengan un reembolso `PENDIENTE` o `FALLIDO`.
 
 ---
@@ -538,7 +539,8 @@ no deben exigirlo ni responder 401.
 }
 ```
 
-- JWT HS256, claims `sub` (email), `rol`, `exp`. Duración sugerida: 8 h.
+- JWT HS256, claims `sub` (email), `rol`, `iat`, `exp`. Duración: 8 h.
+- **400** `VALIDACION` si falta `email` o `password`.
 - **401** `CREDENCIALES_INVALIDAS`, detail `"Correo o contraseña incorrectos."`.
 - **Límite de intentos:** 5 fallidos por IP en 15 minutos. Después, **429** `DEMASIADOS_INTENTOS`, detail
   `"Demasiados intentos. Espera unos minutos e inténtalo de nuevo."`. Detrás del proxy, la IP sale de
@@ -551,7 +553,7 @@ no deben exigirlo ni responder 401.
 |---|---|---|
 | `desde`, `hasta` | `LocalDate` opcional | Filtra por la **fecha local de la cita** (`inicio`), inclusive |
 | `estado` | `EstadoReserva` opcional | |
-| `page`, `size` | int | Default `0`, `10`. `size` máx. 100 |
+| `page`, `size` | int | Default `0`, `10`. `size` entre 1 y 100 (si no, 400) |
 
 En la demo pública, los datos del cliente van enmascarados (2.5).
 
@@ -599,6 +601,8 @@ Orden: `creadoEn` descendente.
       "metodo": "MERCADO_PAGO",
       "monto": 32990,
       "estado": "APROBADO",
+      "referencia": "R55-62C27226",
+      "motivo": null,
       "transaccionId": "1389337204",
       "codigoAutorizacion": "482913",
       "creadoEn": "2026-11-28T11:58:02-03:00",
@@ -609,7 +613,9 @@ Orden: `creadoEn` descendente.
 }
 ```
 
-`transaccionId`: token de Webpay o id de pago de Mercado Pago (`null` si aún no existe).
+- `referencia`: el "Código de pago" que ve el cliente (3.7).
+- `motivo`: por qué terminó `RECHAZADO` o `ANULADO`; `null` en los demás casos.
+- `transaccionId`: token de Webpay o id de pago de Mercado Pago (`null` si aún no existe).
 
 ### 5.4 Servicios
 
@@ -644,12 +650,13 @@ Validaciones (400 `VALIDACION`): `nombre` 3–80; `descripcion` ≤ 300; `duraci
 | Método y ruta | Body / query | Respuesta |
 |---|---|---|
 | `GET /api/admin/horarios?desde=&hasta=` | fechas requeridas | `200 BloqueHorario[]` ordenados por `fecha`, `horaInicio` |
+| `GET /api/admin/feriados?desde=&hasta=` | fechas requeridas | `200 Feriado[]` ordenados por `fecha`: `[{ "fecha": "2027-01-01", "nombre": "Año Nuevo" }]` |
 | `POST /api/admin/horarios` | `{ "fecha": "2026-12-06", "horaInicio": "10:00", "horaFin": "13:00" }` | `201 BloqueHorario` |
 | `POST /api/admin/horarios/lote` | ver abajo | `201 BloqueHorario[]` (solo los creados) |
 | `DELETE /api/admin/horarios/{id}` | — | `204` |
 
 Lote: crea el mismo bloque en cada fecha del rango cuyo día de la semana esté en `diasSemana`
-(ISO-8601: 1 = lunes … 7 = domingo). Las fechas donde se superpondría con un bloque existente **se omiten**.
+(ISO-8601: 1 = lunes … 7 = domingo). Los feriados y las fechas donde se superpondría con un bloque existente **se omiten**.
 Si no se crea ninguno → 409 `BLOQUE_SUPERPUESTO`.
 
 ```json
@@ -664,7 +671,7 @@ Si no se crea ninguno → 409 `BLOQUE_SUPERPUESTO`.
 
 | Error | Caso |
 |---|---|
-| 400 `VALIDACION` | `horaInicio >= horaFin`, `hasta < desde`, `diasSemana` vacío |
+| 400 `VALIDACION` | `horaInicio >= horaFin`, `hasta < desde`, rango mayor a 366 días, `diasSemana` vacío o fuera de 1–7 |
 | 409 `BLOQUE_SUPERPUESTO` | Choca con otro bloque del mismo día (en `POST` individual) |
 | 409 `BLOQUE_CON_RESERVAS` | `DELETE` de un bloque con reservas que ocupan horario dentro de él |
 | 404 `NO_ENCONTRADO` | `DELETE` de un id inexistente |
@@ -676,6 +683,7 @@ Si no se crea ninguno → 409 `BLOQUE_SUPERPUESTO`.
 ```text
 servicio(id PK, nombre, descripcion, duracion_minutos, precio, activo)
 bloque_horario(id PK, fecha DATE, hora_inicio TIME, hora_fin TIME)        -- índice (fecha)
+feriado(fecha DATE PK, nombre)                                            -- nacionales, hasta 2030
 reserva(id UUID PK, servicio_id FK, inicio TIMESTAMPTZ, fin TIMESTAMPTZ,
         cliente_nombre, cliente_email, cliente_telefono, monto, estado,
         creada_en TIMESTAMPTZ, expira_en TIMESTAMPTZ, version)             -- índice (inicio), (estado, expira_en)
@@ -684,7 +692,8 @@ pago(id PK, reserva_id FK, metodo, monto, estado, token, transaccion_id,
 usuario_admin(id PK, email UNIQUE, nombre, password_hash, rol)
 ```
 
-**Obligatorio:** la base de datos impide las reservas superpuestas (migración de Flyway):
+**Obligatorio:** la base de datos impide los bloques superpuestos del mismo día (`bloque_sin_superposicion`) y las
+reservas superpuestas (migración de Flyway):
 
 ```sql
 ALTER TABLE reserva ADD CONSTRAINT reserva_sin_superposicion
@@ -704,9 +713,11 @@ Para que la demo con backend real se vea igual que la de mocks (`src/app/core/se
 
 - 6 servicios (uno inactivo): descontracturante 60′ $32.990 · relajación 45′ $24.990 · piedras calientes 90′
   $45.990 · limpieza facial 60′ $29.990 · reflexología 30′ $18.990 · drenaje linfático 60′ $34.990 (inactivo).
-- Bloques: lunes a viernes 10:00–14:00 y 15:00–19:00; sábados 10:00–14:00; próximos 60 días
+- Bloques: lunes a viernes 10:00–14:00 y 15:00–19:00; sábados 10:00–14:00; feriados sin atención; próximos 60 días
   (el reinicio nocturno los regenera, ver 2.5).
 - Usuario admin `admin@demo.cl` / `demo1234`.
+- Reservas inventadas con sus pagos, de los últimos 14 días y los próximos 10, para que el panel no aparezca vacío.
+  Su correo termina en `@ejemplo.cl`.
 
 ---
 
@@ -730,5 +741,6 @@ Para que la demo con backend real se vea igual que la de mocks (`src/app/core/se
 | GET/POST | `/api/admin/servicios` | JWT | CRUD servicios |
 | PUT/DELETE | `/api/admin/servicios/{id}` | JWT | CRUD servicios |
 | GET/POST | `/api/admin/horarios` | JWT | Bloques |
+| GET | `/api/admin/feriados` | JWT | Feriados de la semana |
 | POST | `/api/admin/horarios/lote` | JWT | Bloques en lote |
 | DELETE | `/api/admin/horarios/{id}` | JWT | Bloques |

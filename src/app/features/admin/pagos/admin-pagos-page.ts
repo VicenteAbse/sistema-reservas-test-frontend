@@ -101,6 +101,10 @@ import { FechaClPipe } from '../../../shared/pipes/fecha-cl.pipe';
             <span class="secundario mono">{{ p.reservaId.slice(0, 8).toUpperCase() }}</span>
           </td>
         </ng-container>
+        <ng-container matColumnDef="referencia">
+          <th mat-header-cell *matHeaderCellDef>Código de pago</th>
+          <td mat-cell *matCellDef="let p" class="mono">{{ p.referencia }}</td>
+        </ng-container>
         <ng-container matColumnDef="metodo">
           <th mat-header-cell *matHeaderCellDef>Proveedor</th>
           <td mat-cell *matCellDef="let p">{{ etiquetaMetodo(p.metodo) }}</td>
@@ -111,7 +115,12 @@ import { FechaClPipe } from '../../../shared/pipes/fecha-cl.pipe';
         </ng-container>
         <ng-container matColumnDef="estado">
           <th mat-header-cell *matHeaderCellDef>Estado</th>
-          <td mat-cell *matCellDef="let p"><app-estado-badge tipo="pago" [estado]="p.estado" /></td>
+          <td mat-cell *matCellDef="let p">
+            <app-estado-badge tipo="pago" [estado]="p.estado" />
+            @if (p.motivo) {
+              <div class="secundario motivo">{{ p.motivo }}</div>
+            }
+          </td>
         </ng-container>
         <ng-container matColumnDef="transaccion">
           <th mat-header-cell *matHeaderCellDef>ID transacción</th>
@@ -151,7 +160,7 @@ export class AdminPagosPage implements OnInit {
   protected readonly estados = ESTADOS_PAGO;
   protected readonly etiquetasMetodo = ETIQUETA_METODO_PAGO;
   protected readonly etiquetasEstado = ETIQUETA_ESTADO_PAGO;
-  protected readonly columnas = ['creadoEn', 'cliente', 'metodo', 'monto', 'estado', 'transaccion', 'autorizacion'];
+  protected readonly columnas = ['creadoEn', 'referencia', 'cliente', 'metodo', 'monto', 'estado', 'transaccion', 'autorizacion'];
   protected readonly pagina = signal<Pagina<Pago> | null>(null);
   protected readonly cargando = signal(false);
   protected readonly pageIndex = signal(0);

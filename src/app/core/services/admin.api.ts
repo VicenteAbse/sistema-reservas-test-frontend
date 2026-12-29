@@ -3,6 +3,7 @@ import {
   BloqueHorario,
   CrearBloqueRequest,
   CrearBloquesLoteRequest,
+  Feriado,
   FiltroPagos,
   FiltroReservas,
   Pago,
@@ -40,9 +41,11 @@ export abstract class AdminServiciosApi {
 export abstract class AdminHorariosApi {
   /** GET /admin/horarios?desde&hasta */
   abstract listar(desde: string, hasta: string): Observable<BloqueHorario[]>;
+  /** GET /admin/feriados?desde&hasta */
+  abstract listarFeriados(desde: string, hasta: string): Observable<Feriado[]>;
   /** POST /admin/horarios */
   abstract crear(request: CrearBloqueRequest): Observable<BloqueHorario>;
-  /** POST /admin/horarios/lote */
+  /** POST /admin/horarios/lote — omite los feriados. */
   abstract crearLote(request: CrearBloquesLoteRequest): Observable<BloqueHorario[]>;
   /** DELETE /admin/horarios/{id} */
   abstract eliminar(id: number): Observable<void>;

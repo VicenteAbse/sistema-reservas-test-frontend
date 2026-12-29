@@ -41,7 +41,7 @@ que no llegan. Esta aplicación:
 - **Contrato de API documentado** en [`docs/api-contract.md`](docs/api-contract.md), listo para implementar
   el backend en Spring Boot (endpoints, ejemplos, errores, máquina de estados e integración con Transbank
   y Mercado Pago).
-- **99 tests unitarios** (Vitest): flujo de pago del backend simulado, servicios HTTP, guards, interceptores,
+- **102 tests unitarios** (Vitest): flujo de pago del backend simulado, servicios HTTP, guards, interceptores,
   redirección a pasarelas, polling, contador, validadores y pipes.
 
 ## Cómo correrlo
@@ -156,8 +156,8 @@ docs/api-contract.md         # Contrato para el backend Spring Boot
 
 ## Próximos pasos
 
-- Backend en **Spring Boot 4** según [`docs/api-contract.md`](docs/api-contract.md): JPA + PostgreSQL,
-  Spring Security con JWT, SDKs de Transbank y Mercado Pago, job de expiración y webhooks.
+- Mercado Pago en el backend (**Spring Boot 4**, repositorio `sistema-reservas-test-backend`), que ya cubre reservas,
+  Webpay Plus y el panel según [`docs/api-contract.md`](docs/api-contract.md).
 - Correo de confirmación al cliente.
 - Cancelación y reprogramación de reservas desde el panel, con reembolso.
 - Tests end-to-end (Playwright) del flujo de pago.
