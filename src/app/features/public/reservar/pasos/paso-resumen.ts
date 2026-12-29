@@ -7,6 +7,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatRadioModule } from '@angular/material/radio';
 import { Router } from '@angular/router';
 import { switchMap, tap } from 'rxjs';
+import { APP_ENV } from '../../../../core/config/app-env';
 import { REGLAS_RESERVA } from '../../../../core/config/negocio';
 import { aApiError, ErrorCampo } from '../../../../core/http/api-error';
 import { ETIQUETA_METODO_PAGO, MetodoPago, Reserva } from '../../../../core/models';
@@ -24,6 +25,7 @@ interface OpcionPago {
   metodo: MetodoPago;
   descripcion: string;
   icono: string;
+  disponible: boolean;
 }
 
 /** Paso 3: resumen, elección de pasarela y confirmación (crea la reserva y redirige a pagar). */
@@ -74,12 +76,12 @@ interface OpcionPago {
             (ngModelChange)="store.seleccionarMetodo($event)"
           >
             @for (opcion of opciones; track opcion.metodo) {
-              <label class="opcion" [class.activa]="store.metodo() === opcion.metodo">
-                <mat-radio-button [value]="opcion.metodo" />
+              <label class="opcion" [class.activa]="store.metodo() === opcion.metodo" [class.inactiva]="!opcion.disponible">
+                <mat-radio-button [value]="opcion.metodo" [disabled]="!opcion.disponible" />
                 <mat-icon aria-hidden="true">{{ opcion.icono }}</mat-icon>
                 <span>
                   <strong>{{ etiquetas[opcion.metodo] }}</strong>
-                  <small>{{ opcion.descripcion }}</small>
+                  <small>{{ opcion.disponible ? opcion.descripcion : 'Próximamente' }}</small>
                 </span>
               </label>
             }
@@ -135,6 +137,7 @@ interface OpcionPago {
       cursor: pointer;
       span { display: flex; flex-direction: column; }
       &.activa { border-color: var(--mat-sys-primary); background: var(--mat-sys-primary-container); }
+      &.inactiva { cursor: default; opacity: 0.6; }
     }
     .acciones { display: flex; justify-content: space-between; margin-top: 24px; gap: 8px; }
     mat-progress-spinner { display: inline-block; margin-right: 8px; vertical-align: middle; }
@@ -158,8 +161,13 @@ export class PasoResumen {
   protected readonly etiquetas = ETIQUETA_METODO_PAGO;
   protected readonly minutosParaPagar = REGLAS_RESERVA.minutosParaPagar;
   protected readonly opciones: OpcionPago[] = [
-    { metodo: 'WEBPAY', descripcion: 'Tarjetas de crédito, débito y prepago', icono: 'credit_card' },
-    { metodo: 'MERCADO_PAGO', descripcion: 'Tarjetas, saldo en cuenta y más', icono: 'account_balance_wallet' },
+    { metodo: 'WEBPAY', descripcion: 'Tarjetas de crédito, débito y prepago', icono: 'credit_card', disponible: true },
+    {
+      metodo: 'MERCADO_PAGO',
+      descripcion: 'Tarjetas, saldo en cuenta y más',
+      icono: 'account_balance_wallet',
+      disponible: inject(APP_ENV).mercadoPago,
+    },
   ];
 
   protected readonly aceptaCondiciones = signal(false);

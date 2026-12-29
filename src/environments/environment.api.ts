@@ -5,6 +5,7 @@ export const environment: AppEnvironment = {
   production: false,
   useMocks: false,
   apiUrl: 'http://localhost:8080/api',
+  mercadoPago: false,
   demoMode: true,
   mock: { latenciaMinMs: 0, latenciaMaxMs: 0, tasaError: 0 },
 };

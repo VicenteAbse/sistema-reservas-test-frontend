@@ -3,6 +3,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
+import { APP_ENV } from '../../../core/config/app-env';
 import { NEGOCIO, REGLAS_RESERVA } from '../../../core/config/negocio';
 import { Servicio } from '../../../core/models';
 import { ServiciosApi } from '../../../core/services/servicios.api';
@@ -22,6 +23,7 @@ import { ReservaPendienteAviso } from '../reservar/reserva-pendiente-aviso';
 export class InicioPage {
   private readonly serviciosApi = inject(ServiciosApi);
 
+  protected readonly mercadoPago = inject(APP_ENV).mercadoPago;
   protected readonly negocio = NEGOCIO;
   protected readonly minutosParaPagar = REGLAS_RESERVA.minutosParaPagar;
   protected readonly servicios = signal<Servicio[]>([]);

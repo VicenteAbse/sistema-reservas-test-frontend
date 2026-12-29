@@ -28,7 +28,7 @@
   <div class="paso">
     <mat-icon aria-hidden="true">lock</mat-icon>
     <h3>3. Paga por adelantado</h3>
-    <p>Con Webpay o Mercado Pago. Tienes {{ minutosParaPagar }} minutos para completar el pago.</p>
+    <p>{{ mercadoPago ? 'Con Webpay o Mercado Pago.' : 'Con Webpay.' }} Tienes {{ minutosParaPagar }} minutos para completar el pago.</p>
   </div>
 </section>
 

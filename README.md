@@ -41,7 +41,7 @@ que no llegan. Esta aplicación:
 - **Contrato de API documentado** en [`docs/api-contract.md`](docs/api-contract.md), listo para implementar
   el backend en Spring Boot (endpoints, ejemplos, errores, máquina de estados e integración con Transbank
   y Mercado Pago).
-- **102 tests unitarios** (Vitest): flujo de pago del backend simulado, servicios HTTP, guards, interceptores,
+- **103 tests unitarios** (Vitest): flujo de pago del backend simulado, servicios HTTP, guards, interceptores,
   redirección a pasarelas, polling, contador, validadores y pipes.
 
 ## Cómo correrlo
@@ -84,6 +84,23 @@ Cambiar a la API real es solo cambiar `useMocks`: ningún componente cambia.
 
 > Al publicar el build como sitio estático, configura el hosting para que devuelva `index.html`
 > en rutas desconocidas (fallback de SPA), por ejemplo `/pago/resultado/...`.
+
+## Publicar
+
+El sitio vive en `https://reservas.vicenteabse.cl`, como archivos estáticos que entrega Caddy. La API responde en el mismo
+dominio, bajo `/api` (su despliegue está en el README del backend).
+
+```bash
+npm run build
+```
+
+```bash
+rsync -az --delete dist/reservas-frontend/browser/ vabse-prod:sites/reservas/
+```
+
+`--delete` borra del servidor los archivos de la versión anterior, solo dentro de `sites/reservas/`.
+
+Mercado Pago aparece como "Próximamente" mientras `mercadoPago` sea `false` en `environment.ts`.
 
 ## Recorrido de la demo
 

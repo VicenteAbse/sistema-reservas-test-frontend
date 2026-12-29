@@ -94,6 +94,7 @@ En los 5xx el frontend **ignora** `detail` y muestra un mensaje genérico (no ex
 | `RESERVA_NO_PAGABLE` | 409 | Se intenta pagar una reserva confirmada o cancelada |
 | `BLOQUE_SUPERPUESTO` | 409 | Un bloque horario choca con otro del mismo día |
 | `BLOQUE_CON_RESERVAS` | 409 | Se intenta borrar un bloque que contiene reservas vigentes |
+| `DEMASIADAS_SOLICITUDES` | 429 | Se superó el límite de solicitudes por IP: 240 por minuto en total, y 15 cada 10 minutos entre crear reservas e iniciar pagos. No aplica al retorno de la pasarela |
 | `DEMASIADOS_INTENTOS` | 429 | Se superó el límite de intentos de login (5.1) |
 | `ERROR_PASARELA` | 502 | Transbank / Mercado Pago fallan al crear la transacción |
 | `ERROR_INTERNO` | 500 | Cualquier otro error |

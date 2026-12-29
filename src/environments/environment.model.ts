@@ -5,6 +5,8 @@ export interface AppEnvironment {
   useMocks: boolean;
   /** URL base de la API REST (sin slash final). */
   apiUrl: string;
+  /** Ofrece pagar con Mercado Pago. En false se muestra como "Próximamente" (el backend aún no lo tiene). */
+  mercadoPago: boolean;
   /** Muestra el banner de demostración y las ayudas de prueba (tarjetas, credenciales). */
   demoMode: boolean;
   /** Ajustes de la simulación cuando useMocks = true. */

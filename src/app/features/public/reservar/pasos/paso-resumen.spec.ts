@@ -7,6 +7,7 @@ import { PasarelaRedirectService } from '../../../../core/payment/pasarela-redir
 import { PagosApi } from '../../../../core/services/pagos.api';
 import { ReservasApi } from '../../../../core/services/reservas.api';
 import { ReservaFlowStore } from '../reserva-flow.store';
+import { provideTestEnv } from '../../../../../testing/test-env';
 import { PasoResumen } from './paso-resumen';
 
 describe('PasoResumen', () => {
@@ -23,6 +24,7 @@ describe('PasoResumen', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideTestEnv({ mercadoPago: false }),
         { provide: ReservasApi, useValue: { crear } },
         { provide: PagosApi, useValue: { iniciarPago: () => of({ pagoId: 1, metodo: 'WEBPAY', url: 'https://x', token: 't' }) } },
         { provide: PasarelaRedirectService, useValue: { redirigir } },
@@ -45,6 +47,12 @@ describe('PasoResumen', () => {
     [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Pagar'))!.click();
     await fixture.whenStable();
   }
+
+  it('muestra Mercado Pago como "Próximamente" si no está disponible', () => {
+    const opciones = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.opcion')];
+    expect(opciones.map((o) => o.querySelector('input')!.disabled)).toEqual([false, true]);
+    expect(opciones[1].textContent).toContain('Próximamente');
+  });
 
   it('mantiene el resumen visible mientras se abre la pasarela y recuerda la reserva', async () => {
     await pagar();

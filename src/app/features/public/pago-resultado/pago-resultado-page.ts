@@ -6,6 +6,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { Subscription, tap } from 'rxjs';
+import { APP_ENV } from '../../../core/config/app-env';
 import { aApiError } from '../../../core/http/api-error';
 import { ETIQUETA_METODO_PAGO, EstadoReservaResponse, MetodoPago } from '../../../core/models';
 import { NotificationService } from '../../../core/notification/notification.service';
@@ -34,7 +35,7 @@ const PRESENTACION: Record<VistaResultado, Presentacion> = {
   confirmada: {
     icono: 'check_circle',
     titulo: '¡Reserva confirmada!',
-    detalle: 'Recibimos tu pago. Te enviamos la confirmación por correo. ¡Te esperamos!',
+    detalle: 'Recibimos tu pago. ¡Te esperamos!',
     tono: 'exito',
   },
   pendiente: {
@@ -105,6 +106,7 @@ export class PagoResultadoPage {
   private readonly notifications = inject(NotificationService);
   private readonly flujo = inject(ReservaFlowStore);
 
+  protected readonly mercadoPago = inject(APP_ENV).mercadoPago;
   protected readonly etiquetasMetodo = ETIQUETA_METODO_PAGO;
   protected readonly estado = signal<EstadoReservaResponse | null>(null);
   protected readonly cargando = signal(true);

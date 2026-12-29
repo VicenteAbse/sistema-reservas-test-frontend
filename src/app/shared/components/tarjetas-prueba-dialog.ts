@@ -56,45 +56,47 @@ import {
             Documentación de Transbank <mat-icon iconPositionEnd>open_in_new</mat-icon>
           </a>
         </mat-tab>
-        <mat-tab label="Mercado Pago">
-          <div class="tabla-scroll">
-            <table>
-              <thead>
-                <tr><th>Tarjeta</th><th>Número</th><th>CVV</th><th>Vence</th></tr>
-              </thead>
-              <tbody>
-                @for (t of mercadoPago; track t.numero) {
-                  <tr>
-                    <td>{{ t.marca }} <small>{{ t.tipo }}</small></td>
-                    <td class="mono">{{ t.numero }}</td>
-                    <td class="mono">{{ t.cvv }}</td>
-                    <td class="mono">{{ t.vencimiento }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <p>El resultado depende del <strong>nombre del titular</strong>:</p>
-          <div class="tabla-scroll">
-            <table>
-              <thead>
-                <tr><th>Titular</th><th>Resultado</th><th>Documento</th></tr>
-              </thead>
-              <tbody>
-                @for (t of titulares; track t.titular) {
-                  <tr>
-                    <td class="mono">{{ t.titular }}</td>
-                    <td>{{ t.resultado }}</td>
-                    <td>{{ t.documento }}</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-          <a mat-button [href]="docMercadoPago" target="_blank" rel="noopener">
-            Documentación de Mercado Pago <mat-icon iconPositionEnd>open_in_new</mat-icon>
-          </a>
-        </mat-tab>
+        @if (conMercadoPago) {
+          <mat-tab label="Mercado Pago">
+            <div class="tabla-scroll">
+              <table>
+                <thead>
+                  <tr><th>Tarjeta</th><th>Número</th><th>CVV</th><th>Vence</th></tr>
+                </thead>
+                <tbody>
+                  @for (t of mercadoPago; track t.numero) {
+                    <tr>
+                      <td>{{ t.marca }} <small>{{ t.tipo }}</small></td>
+                      <td class="mono">{{ t.numero }}</td>
+                      <td class="mono">{{ t.cvv }}</td>
+                      <td class="mono">{{ t.vencimiento }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p>El resultado depende del <strong>nombre del titular</strong>:</p>
+            <div class="tabla-scroll">
+              <table>
+                <thead>
+                  <tr><th>Titular</th><th>Resultado</th><th>Documento</th></tr>
+                </thead>
+                <tbody>
+                  @for (t of titulares; track t.titular) {
+                    <tr>
+                      <td class="mono">{{ t.titular }}</td>
+                      <td>{{ t.resultado }}</td>
+                      <td>{{ t.documento }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <a mat-button [href]="docMercadoPago" target="_blank" rel="noopener">
+              Documentación de Mercado Pago <mat-icon iconPositionEnd>open_in_new</mat-icon>
+            </a>
+          </mat-tab>
+        }
       </mat-tab-group>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
@@ -124,6 +126,7 @@ import {
 })
 export class TarjetasPruebaDialog {
   protected readonly useMocks = inject(APP_ENV).useMocks;
+  protected readonly conMercadoPago = inject(APP_ENV).mercadoPago;
   protected readonly webpay = TARJETAS_WEBPAY;
   protected readonly mercadoPago = TARJETAS_MERCADO_PAGO;
   protected readonly titulares = TITULARES_MERCADO_PAGO;

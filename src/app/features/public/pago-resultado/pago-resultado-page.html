@@ -53,8 +53,8 @@
               @if (plazoVencido()) {
                 Aún no tenemos el estado final de tu reserva. Puedes volver a consultar en unos minutos.
               } @else {
-                Aún no recibimos la confirmación de la pasarela. Si el pago se aprueba, te llegará un correo; también puedes
-                volver a consultar.
+                Aún no recibimos la confirmación de la pasarela. Puedes volver a consultar en
+                unos minutos.
               }
             </p>
             <button mat-stroked-button type="button" (click)="iniciarConsulta()">
@@ -78,10 +78,12 @@
                 @if (reintentando() === 'WEBPAY') { <mat-progress-spinner diameter="18" mode="indeterminate" /> }
                 <mat-icon>credit_card</mat-icon> Webpay
               </button>
-              <button mat-flat-button type="button" [disabled]="reintentando() !== null" (click)="reintentarPago('MERCADO_PAGO')">
-                @if (reintentando() === 'MERCADO_PAGO') { <mat-progress-spinner diameter="18" mode="indeterminate" /> }
-                <mat-icon>account_balance_wallet</mat-icon> Mercado Pago
-              </button>
+              @if (mercadoPago) {
+                <button mat-flat-button type="button" [disabled]="reintentando() !== null" (click)="reintentarPago('MERCADO_PAGO')">
+                  @if (reintentando() === 'MERCADO_PAGO') { <mat-progress-spinner diameter="18" mode="indeterminate" /> }
+                  <mat-icon>account_balance_wallet</mat-icon> Mercado Pago
+                </button>
+              }
             </div>
           </div>
         }

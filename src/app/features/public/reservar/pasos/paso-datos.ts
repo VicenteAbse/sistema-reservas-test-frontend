@@ -33,7 +33,7 @@ import { ReservaFlowStore } from '../reserva-flow.store';
       <mat-form-field appearance="outline">
         <mat-label>Correo electrónico</mat-label>
         <input matInput type="email" formControlName="email" autocomplete="email" maxlength="120" />
-        <mat-hint>Te enviaremos la confirmación a este correo.</mat-hint>
+        <mat-hint>Es una demo: no se envían correos.</mat-hint>
         @if (form.controls.email.getError('servidor'); as mensaje) {
           <mat-error>{{ mensaje }}</mat-error>
         } @else if (form.controls.email.hasError('required')) {

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { APP_ENV } from '../../core/config/app-env';
 import { TarjetasPruebaDialog } from './tarjetas-prueba-dialog';
 
 /** Aviso permanente de que el sitio es una demostración sin cobros reales. */
@@ -14,7 +15,7 @@ import { TarjetasPruebaDialog } from './tarjetas-prueba-dialog';
       <mat-icon aria-hidden="true">science</mat-icon>
       <p>
         <strong>Sitio de demostración.</strong>
-        <span class="detalle"> No se realizan cobros reales: los pagos usan los ambientes de prueba de Webpay y Mercado Pago.</span>
+        <span class="detalle"> No se realizan cobros reales: los pagos usan {{ mercadoPago ? 'los ambientes de prueba de Webpay y Mercado Pago' : 'el ambiente de prueba de Webpay' }}.</span>
       </p>
       <button mat-stroked-button type="button" (click)="verTarjetas()">
         <mat-icon>credit_card</mat-icon>
@@ -43,6 +44,7 @@ import { TarjetasPruebaDialog } from './tarjetas-prueba-dialog';
   `,
 })
 export class DemoBanner {
+  protected readonly mercadoPago = inject(APP_ENV).mercadoPago;
   private readonly dialog = inject(MatDialog);
 
   verTarjetas(): void {
